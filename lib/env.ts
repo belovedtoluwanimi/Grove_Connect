@@ -1,0 +1,74 @@
+/**
+ * Server-side configuration. Read lazily so `next build` works without secrets, and so a missing
+ * optional integration (email, AI, OAuth) disables that feature instead of crashing the app.
+ * Never import this from a client component.
+ */
+
+function optional(name: string): string | undefined {
+  const value = process.env[name]?.trim()
+  return value ? value : undefined
+}
+
+function required(name: string): string {
+  const value = optional(name)
+  if (!value) throw new Error(`Missing required environment variable ${name}. See .env.example.`)
+  return value
+}
+
+function integer(name: string, fallback: number, { min, max }: { min: number; max: number }): number {
+  const raw = optional(name)
+  if (raw === undefined) return fallback
+  const value = Number(raw)
+  if (!Number.isInteger(value) || value < min || value > max) {
+    throw new Error(`${name} must be an integer between ${min} and ${max}`)
+  }
+  return value
+}
+
+export const env = {
+  get isProduction() {
+    return process.env.NODE_ENV === 'production'
+  },
+  get databaseUrl() {
+    return required('DATABASE_URL')
+  },
+  /** Canonical public origin, e.g. https://grove-connect.vercel.app (no trailing slash). */
+  get appUrl() {
+    return (optional('NEXT_PUBLIC_APP_URL') ?? 'http://localhost:3000').replace(/\/+$/, '')
+  },
+  /** Grove's commission on course sales, in basis points. 2000 = 20% (tutors keep 80%). */
+  get platformFeeBps() {
+    return integer('PLATFORM_FEE_BPS', 2000, { min: 0, max: 10000 })
+  },
+  /** Smallest payout a tutor can request, in kobo. */
+  get payoutMinimumAmount() {
+    return integer('PAYOUT_MINIMUM_AMOUNT', 100_000, { min: 0, max: 1_000_000_000 })
+  },
+  get paystackSecretKey() {
+    return optional('PAYSTACK_SECRET_KEY')
+  },
+  get cloudinary() {
+    const cloudName = optional('CLOUDINARY_CLOUD_NAME')
+    const apiKey = optional('CLOUDINARY_API_KEY')
+    const apiSecret = optional('CLOUDINARY_API_SECRET')
+    return cloudName && apiKey && apiSecret ? { cloudName, apiKey, apiSecret } : undefined
+  },
+  get email() {
+    const apiKey = optional('RESEND_API_KEY')
+    const from = optional('EMAIL_FROM')
+    return apiKey && from ? { apiKey, from } : undefined
+  },
+  get contactInbox() {
+    return optional('CONTACT_INBOX')
+  },
+  get openai() {
+    const apiKey = optional('OPENAI_API_KEY')
+    return apiKey ? { apiKey, model: optional('OPENAI_MODEL') ?? 'gpt-4o-mini' } : undefined
+  },
+  oauth(provider: 'google' | 'github') {
+    const prefix = provider.toUpperCase()
+    const clientId = optional(`${prefix}_CLIENT_ID`)
+    const clientSecret = optional(`${prefix}_CLIENT_SECRET`)
+    return clientId && clientSecret ? { clientId, clientSecret } : undefined
+  },
+}

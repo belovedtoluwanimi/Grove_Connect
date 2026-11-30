@@ -1,90 +1,42 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono, Sora, Bricolage_Grotesque } from "next/font/google";
-import "./globals.css";
+import type { Metadata, Viewport } from 'next'
+import { Bricolage_Grotesque, Geist, Geist_Mono } from 'next/font/google'
+import { SITE } from '@/lib/site'
+import './globals.css'
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
-const grotesque = Bricolage_Grotesque({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"], // ✅ 900 REMOVED
-  variable: "--font-bricolage-grotesque",
-});
-
-const sora = Sora({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700", "800"],
-  variable: "--font-sora",
-});
+const display = Bricolage_Grotesque({ subsets: ['latin'], weight: ['500', '600', '700'], variable: '--font-bricolage', display: 'swap' })
+const sans = Geist({ subsets: ['latin'], variable: '--font-geist', display: 'swap' })
+const mono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono', display: 'swap' })
 
 export const metadata: Metadata = {
-  title: "Grove Connect",
-  description: "Grove Connect Official Website",
-  manifest: '/manifest.json',
-  themeColor: '#050505',
-  keywords: [
-    "Grove Connect",
-    "Web Development",
-    "Software Development",
-    "ICT Agency",
-    "Nigeria",
-  ],
-  metadataBase: new URL("https://grove-connect.vercel.app/"),
+  metadataBase: new URL(SITE.url),
+  title: { default: `${SITE.name} — ${SITE.tagline}`, template: `%s · ${SITE.name}` },
+  description: SITE.description,
+  applicationName: SITE.name,
+  keywords: ['Grove Connect', 'Grove Academy', 'online courses Nigeria', 'creator education', 'learn video editing', 'learn web development', 'teach online Nigeria', 'Kwara'],
+  openGraph: { type: 'website', siteName: SITE.name, locale: 'en_NG', url: '/', title: `${SITE.name} — ${SITE.tagline}`, description: SITE.description },
+  twitter: { card: 'summary_large_image', title: SITE.name, description: SITE.description },
+  alternates: { canonical: '/' },
+  robots: { index: true, follow: true },
+  manifest: '/manifest.webmanifest',
+  category: 'education',
+}
 
-  openGraph: {
-    title: "Grove Connect",
-    description: "Grove Connect is a Nigerian ICT agency specializing in web development, software engineering, UI/UX design, branding, and digital solutions for businesses.",
-    url: "https://grove-connect.vercel.app/",
-    siteName: "Grove Connect",
-    images: [
-      {
-        url: "/favicon.ico",
-        width: 1200,
-        height: 630,
-      },
-    ],
-    type: "website",
-  },
+export const viewport: Viewport = {
+  themeColor: '#0a0b0a',
+  colorScheme: 'dark',
+  width: 'device-width',
+  initialScale: 1,
+}
 
-  twitter: {
-    card: "summary_large_image",
-    title: "Grove Connect",
-    description: "Professional ICT solutions.",
-    images: ["/og-image.png"],
-  },
-
-  robots: {
-    index: true,
-    follow: true,
-  },
-
-  applicationName: "Grove Connect",
-creator: "Grove Connect",
-publisher: "Grove Connect",
-category: "Technology",
-
-alternates: {
-  canonical: "https://grove-connect.vercel.app",
-},
-};
-
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body className={`${sora.className} font-sans`}>
+    <html lang="en-NG" className={`${display.variable} ${sans.variable} ${mono.variable}`}>
+      <body className="min-h-dvh">
+        <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:bg-paper focus:px-4 focus:py-2 focus:text-ink">
+          Skip to content
+        </a>
         {children}
       </body>
     </html>
-  );
+  )
 }

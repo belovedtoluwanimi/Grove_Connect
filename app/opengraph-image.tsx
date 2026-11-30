@@ -1,0 +1,25 @@
+import { ImageResponse } from 'next/og'
+import { BrandMarkSvg } from '@/lib/brand-mark'
+
+export const alt = 'Grove Connect — learn, create and teach'
+export const size = { width: 1200, height: 630 }
+export const contentType = 'image/png'
+
+export default function OpengraphImage() {
+  return new ImageResponse(
+    (
+      <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', background: '#0a0b0a', color: '#f3f1ea', padding: 72 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
+          <BrandMarkSvg size={64} />
+          <span style={{ fontSize: 40, fontWeight: 700, letterSpacing: -1 }}>Grove Connect</span>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <span style={{ fontSize: 112, fontWeight: 700, letterSpacing: -5, lineHeight: 1 }}>Grow what</span>
+          <span style={{ fontSize: 112, fontWeight: 700, letterSpacing: -5, lineHeight: 1, color: '#3cc489' }}>you make.</span>
+        </div>
+        <span style={{ fontSize: 28, color: '#a3a69f' }}>Practical courses for creators and builders · Kwara, Nigeria</span>
+      </div>
+    ),
+    size,
+  )
+}
