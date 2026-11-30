@@ -1,16 +1,19 @@
 import { ImageResponse } from 'next/og'
-import { BrandMarkSvg } from '@/lib/brand-mark'
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
 
 export const alt = 'Grove Connect — learn, create and teach'
 export const size = { width: 1200, height: 630 }
 export const contentType = 'image/png'
 
-export default function OpengraphImage() {
+export default async function OpengraphImage() {
+  // The original Grove logo file, embedded as-is.
+  const logo = `data:image/png;base64,${(await readFile(path.join(process.cwd(), 'public/grove-logo.png'))).toString('base64')}`
   return new ImageResponse(
     (
       <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', background: '#0a0b0a', color: '#f3f1ea', padding: 72 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
-          <BrandMarkSvg size={64} />
+          <img src={logo} width={64} height={64} alt="" />
           <span style={{ fontSize: 40, fontWeight: 700, letterSpacing: -1 }}>Grove Connect</span>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column' }}>

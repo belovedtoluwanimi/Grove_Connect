@@ -53,10 +53,26 @@ export const env = {
     const apiSecret = optional('CLOUDINARY_API_SECRET')
     return cloudName && apiKey && apiSecret ? { cloudName, apiKey, apiSecret } : undefined
   },
-  get email() {
+  /**
+   * Outgoing email. Either SMTP (e.g. a Gmail account with an app password — no domain needed) or
+   * Resend (needs a verified domain). SMTP wins when both are set.
+   */
+  get email():
+    | { from: string; transport: { kind: 'smtp'; host: string; port: number; user: string; pass: string } }
+    | { from: string; transport: { kind: 'resend'; apiKey: string } }
+    | undefined {
+    const smtpUser = optional('SMTP_USER')
+    // Google shows app passwords in groups of four ("abcd efgh ijkl mnop"); spaces are not part of it.
+    const smtpPass = optional('SMTP_PASSWORD')?.replace(/\s+/g, '')
+    if (smtpUser && smtpPass) {
+      return {
+        from: optional('EMAIL_FROM') ?? `Grove Connect <${smtpUser}>`,
+        transport: { kind: 'smtp', host: optional('SMTP_HOST') ?? 'smtp.gmail.com', port: integer('SMTP_PORT', 465, { min: 1, max: 65535 }), user: smtpUser, pass: smtpPass },
+      }
+    }
     const apiKey = optional('RESEND_API_KEY')
     const from = optional('EMAIL_FROM')
-    return apiKey && from ? { apiKey, from } : undefined
+    return apiKey && from ? { from, transport: { kind: 'resend', apiKey } } : undefined
   },
   get contactInbox() {
     return optional('CONTACT_INBOX')

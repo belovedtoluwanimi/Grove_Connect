@@ -273,9 +273,12 @@ export async function adminUnpublish(adminId: string, courseId: string, reason: 
 // ---------------------------------------------------------------------------
 
 const lectureCountSql = sql<number>`(select coalesce(sum(jsonb_array_length(coalesce(s->'items', '[]'::jsonb))), 0)::int from jsonb_array_elements(${courses.curriculum}) s)`
-const ratingSql = sql<number | null>`(select round(avg(r.rating)::numeric, 1)::float from ${reviews} r where r.course_id = ${courses.id})`
-const reviewCountSql = sql<number>`(select count(*)::int from ${reviews} r where r.course_id = ${courses.id})`
-const studentCountSql = sql<number>`(select count(*)::int from ${enrollments} e where e.course_id = ${courses.id})`
+// Drizzle prints a bare "id" for single-table selects, which inside a correlated subquery would bind
+// to the subquery's own table. Always reference the outer course explicitly.
+const COURSE_ID = sql.raw('"courses"."id"')
+const ratingSql = sql<number | null>`(select round(avg(r.rating)::numeric, 1)::float from ${reviews} r where r.course_id = ${COURSE_ID})`
+const reviewCountSql = sql<number>`(select count(*)::int from ${reviews} r where r.course_id = ${COURSE_ID})`
+const studentCountSql = sql<number>`(select count(*)::int from ${enrollments} e where e.course_id = ${COURSE_ID})`
 
 const cardFields = {
   id: courses.id,
@@ -389,7 +392,7 @@ export async function listInstructorCourses(instructorId: string) {
       rating: ratingSql,
       reviewCount: reviewCountSql,
       studentCount: studentCountSql,
-      earnings: sql<number>`(select coalesce(sum(oi.instructor_amount), 0)::int from order_items oi join orders o on o.id = oi.order_id where oi.course_id = ${courses.id} and o.status = 'paid')`,
+      earnings: sql<number>`(select coalesce(sum(oi.instructor_amount), 0)::int from order_items oi join orders o on o.id = oi.order_id where oi.course_id = ${COURSE_ID} and o.status = 'paid')`,
     })
     .from(courses)
     .where(eq(courses.instructorId, instructorId))

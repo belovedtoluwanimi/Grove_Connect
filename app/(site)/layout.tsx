@@ -1,11 +1,15 @@
 import { SiteHeader } from '@/components/site/site-header'
 import { SiteFooter } from '@/components/site/site-footer'
+import { CursorGlow, ScrollProgress, SmoothScroll } from '@/components/motion/smooth-scroll'
 
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
+      <SmoothScroll />
+      <ScrollProgress />
+      <CursorGlow />
       <SiteHeader />
-      <main id="main" className="min-h-[60dvh]">
+      <main id="main" className="relative min-h-[60dvh]">
         {children}
       </main>
       <SiteFooter />

@@ -1,4 +1,5 @@
 import { Resend } from 'resend'
+import nodemailer, { type Transporter } from 'nodemailer'
 import { env } from '@/lib/env'
 
 export function isEmailConfigured() {
@@ -39,17 +40,41 @@ export async function sendEmail(mail: Mail): Promise<{ ok: boolean; error?: stri
     console.info(`[dev email] to=${mail.to} subject="${mail.subject}"${mail.code ? ` code=${mail.code}` : ''}${mail.action ? ` link=${mail.action.url}` : ''}`)
     return { ok: true }
   }
-  const resend = new Resend(config.apiKey)
-  const { error } = await resend.emails.send({
-    from: config.from,
-    to: mail.to,
-    subject: mail.subject,
-    html: layout(mail.title, body),
-    replyTo: mail.replyTo,
-  })
+  const html = layout(mail.title, body)
+  if (config.transport.kind === 'smtp') {
+    try {
+      await smtpTransport(config.transport).sendMail({ from: config.from, to: mail.to, subject: mail.subject, html, text: plainText(mail), replyTo: mail.replyTo })
+      return { ok: true }
+    } catch (error) {
+      // Log the reason (e.g. bad app password) but never the credentials.
+      console.error('Email send failed (SMTP)', error instanceof Error ? error.message : error)
+      return { ok: false, error: 'We could not send the email. Please try again shortly.' }
+    }
+  }
+  const resend = new Resend(config.transport.apiKey)
+  const { error } = await resend.emails.send({ from: config.from, to: mail.to, subject: mail.subject, html, replyTo: mail.replyTo })
   if (error) {
     console.error('Email send failed', error.name)
     return { ok: false, error: 'We could not send the email. Please try again shortly.' }
   }
   return { ok: true }
+}
+
+const globalForMail = globalThis as unknown as { groveSmtp?: { key: string; transporter: Transporter } }
+
+/** One pooled SMTP connection per server instance, rebuilt if the settings change. */
+function smtpTransport(t: { host: string; port: number; user: string; pass: string }): Transporter {
+  const key = `${t.host}:${t.port}:${t.user}`
+  if (globalForMail.groveSmtp?.key !== key) {
+    globalForMail.groveSmtp = {
+      key,
+      transporter: nodemailer.createTransport({ host: t.host, port: t.port, secure: t.port === 465, auth: { user: t.user, pass: t.pass }, pool: true, maxConnections: 2, connectionTimeout: 10_000, socketTimeout: 15_000 }),
+    }
+  }
+  return globalForMail.groveSmtp.transporter
+}
+
+/** Plain-text alternative; mail clients and spam filters prefer messages that include one. */
+function plainText(mail: Mail) {
+  return [mail.title, '', ...mail.paragraphs, ...(mail.code ? ['', mail.code] : []), ...(mail.action ? ['', `${mail.action.label}: ${mail.action.url}`] : []), '', "If you didn't expect this email you can ignore it.", '— Grove Connect'].join('\n')
 }

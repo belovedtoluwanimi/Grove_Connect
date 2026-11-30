@@ -28,7 +28,7 @@ export default async function CertificatePage({ params }: { params: Promise<{ co
       <article className="surface-paper relative aspect-[1.414/1] w-full overflow-hidden border-8 border-paper-2 p-6 sm:p-12 print:border-0">
         <div className="flex h-full flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="flex items-center gap-2 text-grove-700"><GroveMark className="size-6 sm:size-8" /><span className="display text-base sm:text-xl">Grove Academy</span></span>
+            <span className="flex items-center gap-2 text-grove-700"><GroveMark size={36} /><span className="display text-base sm:text-xl">Grove Academy</span></span>
             <span className="eyebrow text-[0.6rem] text-mute-ink sm:text-xs">Certificate of completion</span>
           </div>
           <div>

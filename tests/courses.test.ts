@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { eq } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { courses, enrollments } from '@/lib/db/schema'
-import { createDraft, saveDraft, submitForReview, decideCourse, getPublicCourse, listPublishedCourses, titleSimilarity, deleteCourse } from '@/lib/services/courses'
+import { createDraft, saveDraft, submitForReview, decideCourse, getPublicCourse, listPublishedCourses, listInstructorCourses, titleSimilarity, deleteCourse } from '@/lib/services/courses'
 import { getLearningContext, setLectureComplete, saveReview } from '@/lib/services/learning'
 import { cloudinarySignature } from '@/lib/services/uploads'
 import { safeRedirectPath } from '@/lib/media'
@@ -155,5 +155,29 @@ describe('helpers', () => {
     expect(safeRedirectPath('//evil.com')).toBe('/dashboard')
     expect(safeRedirectPath('/\\evil.com')).toBe('/dashboard')
     expect(safeRedirectPath('https://evil.com')).toBe('/dashboard')
+  })
+})
+
+describe('course statistics', () => {
+  // Regression: correlated subqueries used a bare "id" that bound to the inner table, so ratings,
+  // student counts and the tutor studio (ambiguous column) were wrong or crashed.
+  it('counts ratings, reviews and students per course', async () => {
+    const tutor = await makeUser('tutor')
+    const course = await makeCourse(tutor.id)
+    const other = await makeCourse(tutor.id)
+    for (const rating of [5, 4]) {
+      const student = await makeUser()
+      await db.insert(enrollments).values({ userId: student.id, courseId: course.id, source: 'free' })
+      await saveReview(student.id, course.id, { rating, comment: 'Clear, practical and well paced lessons.' })
+    }
+    const listed = await listPublishedCourses({}, 100)
+    const card = listed.find((c) => c.id === course.id)!
+    expect(card.rating).toBe(4.5)
+    expect(card.reviewCount).toBe(2)
+    expect(listed.find((c) => c.id === other.id)!.reviewCount).toBe(0)
+    const studio = await listInstructorCourses(tutor.id)
+    const row = studio.find((c) => c.id === course.id)!
+    expect(row.studentCount).toBe(2)
+    expect(row.earnings).toBe(0)
   })
 })

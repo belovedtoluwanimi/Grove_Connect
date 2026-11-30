@@ -7,6 +7,8 @@ import { EmptyState } from '@/components/ui/misc'
 import { ButtonLink } from '@/components/ui/button'
 import { inputClass } from '@/components/ui/field'
 import { cn } from '@/lib/cn'
+import { KineticText } from '@/components/motion/primitives'
+import { PageGlow } from '@/components/motion/decor'
 
 export const metadata: Metadata = {
   title: 'Grove Academy — courses',
@@ -36,10 +38,11 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <section className="border-b hairline">
+      <section className="relative isolate border-b hairline">
+        <PageGlow palette="grove" />
         <div className="container-page pb-10 pt-14 md:pt-20">
           <p className="eyebrow text-grove-300">Grove Academy</p>
-          <h1 className="display mt-6 max-w-3xl text-display-lg">Learn the craft behind the work.</h1>
+          <h1 className="display mt-6 max-w-3xl text-display-lg"><KineticText text="Learn the craft *behind the work.*" delay={0.1} /></h1>
           <p className="mt-6 max-w-xl text-lg text-mute">Structured courses from working creators. Preview for free, pay in naira, keep lifetime access.</p>
           <form action="/courses" role="search" className="mt-10 flex max-w-2xl gap-2">
             {params.category && <input type="hidden" name="category" value={params.category} />}

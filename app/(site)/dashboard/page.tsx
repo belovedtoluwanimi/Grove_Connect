@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import { requireUser } from '@/lib/auth/session'
 import { getStudentOverview } from '@/lib/services/learning'
-import { listOrdersForUser } from '@/lib/services/orders'
+import { listOrdersForUser, recheckPendingOrders } from '@/lib/services/orders'
 import { formatMoney } from '@/lib/money'
 import { PageHeader } from '@/components/app/page-header'
 import { ButtonLink } from '@/components/ui/button'
@@ -16,6 +16,8 @@ export const metadata: Metadata = { title: 'My learning', robots: { index: false
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ denied?: string; reset?: string; enrolled?: string }> }) {
   const user = await requireUser('/dashboard')
   const params = await searchParams
+  // Backup for missed payment confirmations: unlock anything Paystack has since confirmed.
+  await recheckPendingOrders(user.id).catch(() => [])
   const [{ enrolled, certificates, streak, lecturesCompleted }, orders] = await Promise.all([getStudentOverview(user.id), listOrdersForUser(user.id)])
   const inProgress = enrolled.filter((c) => !c.completedAt)
   const completed = enrolled.filter((c) => c.completedAt)

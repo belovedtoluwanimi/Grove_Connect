@@ -7,6 +7,7 @@ import { runAction, ServiceError, type ActionResult } from '@/lib/services/error
 import { adminUnpublish, decideCourse } from '@/lib/services/courses'
 import { adminReviewKyc, adminUpdatePayout } from '@/lib/services/payouts'
 import { markContactHandled, setUserRole } from '@/lib/services/admin'
+import { adminRecheckOrder } from '@/lib/services/orders'
 
 /** assertUser lets admins pass any role list, so check the role explicitly as well. */
 async function assertAdmin() {
@@ -96,5 +97,25 @@ export async function markHandledAction(_prev: ActionResult | null, form: FormDa
     await markContactHandled(admin.id, id(form))
     revalidatePath('/admin', 'layout')
     return { ok: true, message: 'Marked as handled.' }
+  })
+}
+
+const RECHECK_MESSAGES = {
+  paid: 'Paystack confirmed the payment. The buyer now has access.',
+  already_paid: 'This order is already paid.',
+  pending: 'Paystack hasn’t confirmed this payment yet. Try again later.',
+  failed: 'Paystack reports this payment failed or was abandoned.',
+  not_found: 'Order not found.',
+} as const
+
+export async function recheckOrderAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  return runAction(async () => {
+    await assertAdmin()
+    const reference = String(form.get('reference') ?? '')
+    if (!/^GC-[A-Za-z0-9_-]{6,40}$/.test(reference)) throw new ServiceError('Invalid order reference.')
+    const outcome = await adminRecheckOrder(reference)
+    revalidatePath('/admin/orders')
+    if (outcome === 'failed' || outcome === 'not_found') throw new ServiceError(RECHECK_MESSAGES[outcome])
+    return { ok: true, message: RECHECK_MESSAGES[outcome] }
   })
 }

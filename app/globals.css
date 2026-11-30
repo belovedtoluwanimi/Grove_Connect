@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "lenis/dist/lenis.css";
 
 /* ---------------------------------------------------------------------------
    Grove design tokens
@@ -25,8 +26,17 @@
   --color-grove-700: #0f6b47;
   --color-grove-900: #0a3a27;
 
-  --color-sun-400: #f0b955;
-  --color-sun-500: #e2a33b;
+  --color-sun-300: #ffd76a;
+  --color-sun-400: #ffbe2e;
+  --color-sun-500: #f5a300;
+  --color-ember-400: #ff7a45;
+  --color-ember-500: #ff5a1f;
+  --color-flame-400: #ff4d8d;
+  --color-flame-500: #f0246b;
+  --color-violet-400: #9b7bff;
+  --color-violet-500: #7c4dff;
+  --color-sky-400: #3fd0ff;
+  --color-lime-300: #d8ff5c;
   --color-danger-400: #f2777b;
   --color-danger-500: #e5484d;
 
@@ -42,11 +52,52 @@
   --text-display-md--line-height: 1.02;
 
   --animate-rise: rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-marquee: marquee var(--marquee-duration, 30s) linear infinite;
+  --animate-marquee-reverse: marquee var(--marquee-duration, 30s) linear infinite reverse;
+  --animate-gradient: gradient-pan 8s ease-in-out infinite;
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-spin-slow: spin 14s linear infinite;
+  --animate-blob: blob 18s ease-in-out infinite;
+  --animate-pulse-ring: pulse-ring 2s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+  --animate-shine: shine 3.5s ease-in-out infinite;
 }
 
 @keyframes rise {
   from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: none; }
+}
+@keyframes marquee {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
+}
+@keyframes gradient-pan {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+@keyframes float {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(var(--float-rotate, 0deg)); }
+  50% { transform: translate3d(0, -14px, 0) rotate(calc(var(--float-rotate, 0deg) * -1)); }
+}
+@keyframes blob {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  33% { transform: translate3d(8%, -10%, 0) scale(1.15); }
+  66% { transform: translate3d(-10%, 6%, 0) scale(0.9); }
+}
+@keyframes pulse-ring {
+  0% { transform: scale(0.6); opacity: 0.9; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+@keyframes shine {
+  0% { transform: translateX(-120%) skewX(-20deg); }
+  60%, 100% { transform: translateX(220%) skewX(-20deg); }
+}
+@property --angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes border-spin {
+  to { --angle: 360deg; }
 }
 
 @layer base {
@@ -92,6 +143,71 @@
   .surface-coal { background: var(--color-coal); }
 
   .hairline { border-color: color-mix(in srgb, currentColor 14%, transparent); }
+
+  /* ---- Colour & motion system ------------------------------------------------ */
+  .text-gradient {
+    background-image: linear-gradient(100deg, var(--color-grove-300), var(--color-lime-300) 22%, var(--color-sun-400) 42%, var(--color-ember-400) 60%, var(--color-flame-400) 78%, var(--color-violet-400));
+    background-size: 220% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: var(--animate-gradient);
+  }
+  .text-gradient-grove {
+    background-image: linear-gradient(100deg, var(--color-grove-300), var(--color-lime-300), var(--color-sky-400), var(--color-grove-300));
+    background-size: 220% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: var(--animate-gradient);
+  }
+  .text-outline {
+    color: transparent;
+    -webkit-text-stroke: 1.5px rgba(243, 241, 234, 0.16);
+  }
+
+  /* Film grain over a section. Pure SVG noise, no network request. */
+  .grain::after {
+    content: '';
+    position: absolute;
+    inset: -50%;
+    pointer-events: none;
+    opacity: 0.09;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    z-index: 1;
+  }
+
+  /* Rotating conic-gradient border — wrap content in an element with this class. */
+  .border-glow {
+    position: relative;
+    isolation: isolate;
+  }
+  .border-glow::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1.5px;
+    background: conic-gradient(from var(--angle), var(--color-grove-400), var(--color-sun-400), var(--color-flame-400), var(--color-violet-400), var(--color-sky-400), var(--color-grove-400));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    animation: border-spin 4s linear infinite;
+    z-index: -1;
+  }
+
+  .glass {
+    background: color-mix(in srgb, var(--color-coal) 55%, transparent);
+    backdrop-filter: blur(16px) saturate(160%);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
+    border: 1px solid color-mix(in srgb, white 12%, transparent);
+  }
+
+  .marquee-mask {
+    mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  }
+  .marquee-track:hover { animation-play-state: paused; }
 
   /* Rich text from course articles (sanitised server-side). */
   .prose-grove { line-height: 1.75; color: var(--color-paper-2); }

@@ -154,7 +154,26 @@ export default async function ReviewCoursePage({ params }: { params: Promise<{ i
         <aside className="space-y-10 lg:col-span-4">
           <section className="border hairline bg-coal p-5">
             <h2 className="eyebrow text-mute">Decision</h2>
-            <div className="mt-4">{course.status === 'in_review' ? <CourseDecision courseId={course.id} /> : <Notice>This course is not awaiting review (status: {course.status.replace('_', ' ')}).</Notice>}</div>
+            <div className="mt-4">
+              {course.status === 'in_review' ? (
+                <CourseDecision courseId={course.id} />
+              ) : course.status === 'published' ? (
+                <Notice tone="success" title="Published">
+                  This course is live in the catalog.{' '}
+                  {course.slug && (
+                    <Link href={`/courses/${course.slug}`} className="underline underline-offset-4">
+                      View course page
+                    </Link>
+                  )}
+                </Notice>
+              ) : course.status === 'rejected' ? (
+                <Notice tone="warning" title="Sent back to the tutor">
+                  {course.rejectionReason ?? 'Changes were requested.'}
+                </Notice>
+              ) : (
+                <Notice>This course is not awaiting review (status: {course.status.replace('_', ' ')}).</Notice>
+              )}
+            </div>
           </section>
           <section>
             <h2 className="eyebrow text-mute">Automated checks</h2>

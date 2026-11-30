@@ -13,16 +13,18 @@
     "db:migrate": "tsx scripts/migrate.ts",
     "db:studio": "drizzle-kit studio",
     "db:seed": "tsx scripts/seed.ts",
-    "make-admin": "tsx scripts/make-admin.ts",
-    "migrate:supabase": "tsx scripts/migrate-from-supabase.ts"
+    "make-admin": "tsx scripts/make-admin.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.4",
     "idb-keyval": "^6.3.0",
+    "lenis": "^1.3.29",
     "lucide-react": "^0.562.0",
+    "motion": "^14.14.0",
     "next": "^16.4.6",
+    "nodemailer": "^10.6.2",
     "pg": "^8.23.1",
     "react": "19.2.3",
     "react-dom": "19.2.3",
@@ -36,6 +38,7 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
     "@types/node": "^24.19.4",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",

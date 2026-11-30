@@ -4,6 +4,8 @@ import { TEAM } from '@/lib/team'
 import { SITE } from '@/lib/site'
 import { ButtonLink } from '@/components/ui/button'
 import { SectionHeader } from '@/components/ui/misc'
+import { KineticText } from '@/components/motion/primitives'
+import { PageGlow } from '@/components/motion/decor'
 
 export const metadata: Metadata = {
   title: 'About',
@@ -14,9 +16,10 @@ export const metadata: Metadata = {
 export default function AboutPage() {
   return (
     <>
-      <section className="container-page pb-20 pt-14 md:pt-24">
+      <section className="relative isolate container-page pb-20 pt-14 md:pt-24">
+        <PageGlow palette="warm" />
         <p className="eyebrow text-grove-300">About Grove Connect</p>
-        <h1 className="display mt-8 max-w-[16ch] text-display-xl">Started with nothing but cameras.</h1>
+        <h1 className="display mt-8 max-w-[16ch] text-display-xl"><KineticText text="Started with nothing but *cameras.*" delay={0.1} /></h1>
         <div className="mt-12 grid gap-10 md:grid-cols-12">
           <p className="text-lg leading-relaxed text-paper/80 md:col-span-6 md:col-start-7">
             Before it was a learning platform, Grove Connect was a YouTube channel: a group of friends in Oko Erin turning on cameras to record podcasts, share adventures, host

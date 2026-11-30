@@ -109,14 +109,14 @@ export function MobileNav({ nav, signedIn }: { nav: readonly { href: string; lab
         {open ? <X aria-hidden className="size-5" /> : <Menu aria-hidden className="size-5" />}
       </button>
       {open && (
-        <div id="mobile-nav" className="fixed inset-x-0 bottom-0 top-16 z-50 overflow-y-auto bg-ink">
+        <div id="mobile-nav" className="fixed inset-x-0 bottom-0 top-16 z-50 overflow-y-auto bg-ink bg-[radial-gradient(circle_at_10%_0%,rgba(60,196,137,0.35),transparent_45%),radial-gradient(circle_at_100%_60%,rgba(240,36,107,0.28),transparent_45%),radial-gradient(circle_at_20%_100%,rgba(255,190,46,0.25),transparent_45%)]">
           <nav aria-label="Mobile" className="container-page py-6">
             <ul className="border-t hairline">
               {nav.map((item, i) => (
-                <li key={item.href} className="border-b hairline">
-                  <Link href={item.href} className="flex items-baseline gap-4 py-5">
-                    <span className="eyebrow text-mute tabular">0{i + 1}</span>
-                    <span className="display text-3xl">{item.label}</span>
+                <li key={item.href} className="animate-rise border-b hairline" style={{ animationDelay: `${i * 70}ms` }}>
+                  <Link href={item.href} className="group flex items-baseline gap-4 py-5">
+                    <span className={`eyebrow tabular ${['text-grove-300', 'text-sun-400', 'text-flame-400', 'text-violet-400'][i % 4]}`}>0{i + 1}</span>
+                    <span className="display text-4xl transition-transform duration-300 group-active:translate-x-2">{item.label}</span>
                   </Link>
                 </li>
               ))}
@@ -132,8 +132,8 @@ export function MobileNav({ nav, signedIn }: { nav: readonly { href: string; lab
                 </>
               ) : (
                 <>
-                  <Link href="/signup" className="bg-paper px-4 py-3 text-center font-medium text-ink">Join free</Link>
-                  <Link href="/login" className="border hairline px-4 py-3 text-center">Sign in</Link>
+                  <Link href="/signup" className="rounded-full bg-grove-400 px-4 py-3.5 text-center font-semibold text-ink">Join free</Link>
+                  <Link href="/login" className="rounded-full border hairline px-4 py-3.5 text-center">Sign in</Link>
                 </>
               )}
             </div>
@@ -141,5 +141,57 @@ export function MobileNav({ nav, signedIn }: { nav: readonly { href: string; lab
         </div>
       )}
     </div>
+  )
+}
+
+/** Header chrome: transparent over the page top, frosted glass once scrolled; hides on scroll down. */
+export function HeaderShell({ children }: { children: React.ReactNode }) {
+  const [scrolled, setScrolled] = useState(false)
+  const [hidden, setHidden] = useState(false)
+  useEffect(() => {
+    let last = window.scrollY
+    const onScroll = () => {
+      const y = window.scrollY
+      setScrolled(y > 12)
+      setHidden(y > 400 && y > last + 4 ? true : y < last - 4 ? false : (h) => h)
+      last = y
+    }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+  return (
+    <header
+      className={`sticky top-0 z-50 transition-[background-color,border-color,transform,backdrop-filter] duration-500 ${
+        scrolled ? 'border-b border-white/10 bg-ink/70 backdrop-blur-xl backdrop-saturate-150' : 'border-b border-transparent bg-transparent'
+      } ${hidden ? '-translate-y-full' : 'translate-y-0'}`}
+    >
+      {children}
+    </header>
+  )
+}
+
+/** Desktop nav with an animated highlight on the active/hovered link. */
+export function DesktopNav({ nav }: { nav: readonly { href: string; label: string }[] }) {
+  const pathname = usePathname()
+  return (
+    <nav aria-label="Main" className="hidden md:block">
+      <ul className="flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] p-1 backdrop-blur">
+        {nav.map((item) => {
+          const active = pathname === item.href || pathname.startsWith(item.href + '/')
+          return (
+            <li key={item.href}>
+              <Link
+                href={item.href}
+                aria-current={active ? 'page' : undefined}
+                className={`relative block rounded-full px-4 py-1.5 text-sm transition-colors duration-300 ${active ? 'bg-white text-ink' : 'text-paper/75 hover:bg-white/10 hover:text-paper'}`}
+              >
+                {item.label}
+              </Link>
+            </li>
+          )
+        })}
+      </ul>
+    </nav>
   )
 }

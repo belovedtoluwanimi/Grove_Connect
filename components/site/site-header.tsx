@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { getCurrentUser } from '@/lib/auth/session'
 import { unreadCount } from '@/lib/services/notifications'
 import { Wordmark } from './logo'
-import { CartLink, MobileNav, AccountMenu } from './header-client'
+import { CartLink, MobileNav, AccountMenu, HeaderShell, DesktopNav } from './header-client'
 
 export const NAV = [
   { href: '/courses', label: 'Academy' },
@@ -16,39 +16,32 @@ export async function SiteHeader() {
   const unread = user ? await unreadCount(user.id) : 0
   const account = user ? { name: user.fullName || user.email, email: user.email, avatarUrl: user.avatarUrl, role: user.role, unread } : null
   return (
-    <header className="sticky top-0 z-50 border-b hairline bg-ink/92 backdrop-blur-md supports-[backdrop-filter]:bg-ink/80">
+    <HeaderShell>
       <div className="container-page flex h-16 items-center gap-6">
         <Link href="/" aria-label="Grove Connect home" className="shrink-0">
           <Wordmark />
         </Link>
-        <nav aria-label="Main" className="hidden md:block">
-          <ul className="flex items-center gap-1">
-            {NAV.map((item) => (
-              <li key={item.href}>
-                <Link href={item.href} className="px-3 py-2 text-sm text-paper/75 transition-colors hover:text-paper">
-                  {item.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <div className="ml-auto flex items-center gap-1 sm:gap-2">
+        <div className="hidden flex-1 justify-center md:flex">
+          <DesktopNav nav={NAV} />
+        </div>
+        <div className="ml-auto flex items-center gap-1 sm:gap-2 md:ml-0">
           <CartLink />
           {account ? (
             <AccountMenu account={account} />
           ) : (
             <div className="hidden items-center gap-2 sm:flex">
-              <Link href="/login" className="px-3 py-2 text-sm text-paper/80 hover:text-paper">
+              <Link href="/login" className="rounded-full px-3 py-2 text-sm text-paper/80 hover:text-paper">
                 Sign in
               </Link>
-              <Link href="/signup" className="bg-paper px-4 py-2 text-sm font-medium text-ink hover:bg-paper-2">
-                Join free
+              <Link href="/signup" className="border-glow group relative overflow-hidden rounded-full bg-ink px-5 py-2 text-sm font-semibold text-paper transition-transform hover:scale-105">
+                <span className="relative z-10">Join free</span>
+                <span aria-hidden className="absolute inset-0 -z-0 bg-[linear-gradient(90deg,var(--color-grove-500),var(--color-sky-400),var(--color-violet-500))] opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
               </Link>
             </div>
           )}
           <MobileNav nav={NAV} signedIn={Boolean(account)} />
         </div>
       </div>
-    </header>
+    </HeaderShell>
   )
 }

@@ -1,5 +1,6 @@
 import Link from 'next/link'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, CheckCircle2, CircleDashed } from 'lucide-react'
+import { integrationStatus } from '@/lib/integrations'
 import { requireRole } from '@/lib/auth/session'
 import { getPendingCounts, getPlatformStats, recentAudit } from '@/lib/services/admin'
 import { PageHeader } from '@/components/app/page-header'
@@ -17,9 +18,11 @@ export default async function AdminOverviewPage() {
     { href: '/admin/inbox', label: 'Unhandled contact messages', count: counts.inbox },
   ]
   const totalAttention = attention.reduce((s, a) => s + a.count, 0)
+  const integrations = integrationStatus()
+  const off = integrations.filter((i) => !i.enabled)
   return (
     <>
-      <PageHeader title="Overview" description={totalAttention ? `${totalAttention} item${totalAttention === 1 ? '' : 's'} need your attention.` : 'Nothing is waiting on you right now.'} />
+      <PageHeader title="Overview" description={totalAttention ? `${totalAttention} item${totalAttention === 1 ? ' needs' : 's need'} your attention.` : 'Nothing is waiting on you right now.'} />
 
       <section aria-labelledby="attention" className="mt-10">
         <h2 id="attention" className="eyebrow text-mute">Needs attention</h2>
@@ -31,6 +34,35 @@ export default async function AdminOverviewPage() {
                 <span className="flex-1">{a.label}</span>
                 <ArrowRight aria-hidden className="size-4 text-mute transition-transform group-hover:translate-x-1" />
               </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="setup" className="mt-14">
+        <h2 id="setup" className="eyebrow text-mute">Setup status</h2>
+        <p className="mt-2 text-sm text-mute">
+          {off.length === 0
+            ? 'Every integration is configured.'
+            : `${off.length} integration${off.length === 1 ? ' is' : 's are'} off. Add the listed environment variables in your hosting provider (e.g. Vercel → Settings → Environment Variables), then redeploy.`}
+        </p>
+        <ul className="mt-4 grid gap-3 md:grid-cols-2">
+          {integrations.map((i) => (
+            <li key={i.key} className={`rounded-2xl border p-4 ${i.enabled ? 'border-grove-500/40 bg-grove-900/20' : 'border-sun-500/40 bg-sun-500/5'}`}>
+              <p className="flex items-center gap-2 font-medium">
+                {i.enabled ? <CheckCircle2 aria-hidden className="size-4 text-grove-300" /> : <CircleDashed aria-hidden className="size-4 text-sun-400" />}
+                {i.name}
+                <span className={`ml-auto text-xs ${i.enabled ? 'text-grove-300' : 'text-sun-400'}`}>{i.enabled ? 'On' : 'Off'}</span>
+              </p>
+              {!i.enabled && <p className="mt-2 text-sm text-mute">{i.impact}</p>}
+              <p className="mt-2 text-xs text-mute">
+                Variables: {i.vars.map((v) => <code key={v} className="mr-1.5 rounded bg-white/5 px-1.5 py-0.5 font-mono text-paper/80">{v}</code>)}
+              </p>
+              {i.urls?.map((u) => (
+                <p key={u.label} className="mt-1.5 text-xs text-mute">
+                  {u.label}: <code className="break-all font-mono text-paper/80">{u.value}</code>
+                </p>
+              ))}
             </li>
           ))}
         </ul>

@@ -4,6 +4,7 @@ import { PageHeader, SubNav } from '@/components/app/page-header'
 import { Badge, EmptyState } from '@/components/ui/misc'
 import { DataTable, formatDate } from '@/components/admin/table'
 import { formatMoney } from '@/lib/money'
+import { RecheckOrderButton } from '@/components/admin/forms'
 
 const STATUSES = ['', 'paid', 'pending', 'failed', 'refunded'] as const
 const TONE = { paid: 'grove', pending: 'sun', failed: 'danger', refunded: 'neutral' } as const
@@ -36,6 +37,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
               <div key="s">
                 <Badge tone={TONE[o.status]}>{o.status}</Badge>
                 {o.failureReason && <p className="mt-1 max-w-48 text-xs text-mute">{o.failureReason}</p>}
+                {(o.status === 'pending' || o.status === 'failed') && <RecheckOrderButton reference={o.reference} />}
               </div>,
               <span key="p" className="text-xs tabular">{o.paidAt ? formatDate(o.paidAt, true) : `Created ${formatDate(o.createdAt)}`}</span>,
             ],

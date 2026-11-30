@@ -2,14 +2,17 @@ import type { Metadata } from 'next'
 import { SITE } from '@/lib/site'
 import { ButtonLink } from '@/components/ui/button'
 import { WaitlistForm } from '@/components/site/forms'
+import { KineticText } from '@/components/motion/primitives'
+import { PageGlow } from '@/components/motion/decor'
 
 export const metadata: Metadata = { title: 'Community', description: 'Share work, find collaborators and learn alongside other Grove creators.', alternates: { canonical: '/community' } }
 
 export default function CommunityPage() {
   return (
-    <section className="container-page pb-24 pt-14 md:pt-24">
+    <section className="relative isolate container-page pb-24 pt-14 md:pt-24">
+        <PageGlow palette="full" />
       <p className="eyebrow text-grove-300">Grove Community</p>
-      <h1 className="display mt-8 max-w-[14ch] text-display-lg">Nobody grows alone.</h1>
+      <h1 className="display mt-8 max-w-[14ch] text-display-lg"><KineticText text="Nobody grows *alone.*" delay={0.1} /></h1>
       <div className="mt-12 grid gap-12 md:grid-cols-12">
         <div className="space-y-6 text-lg leading-relaxed text-paper/80 md:col-span-6">
           <p>Grove started as a group of friends making things together. The community is where that continues: share what you’re working on, get honest feedback, find people to collaborate with, and ask the questions courses don’t cover.</p>

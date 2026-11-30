@@ -3,7 +3,7 @@ import { createHmac } from 'node:crypto'
 import { and, eq } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { enrollments, orderItems, orders } from '@/lib/db/schema'
-import { startCheckout, confirmPayment, handlePaystackEvent } from '@/lib/services/orders'
+import { startCheckout, confirmPayment, handlePaystackEvent, recheckPendingOrders, adminRecheckOrder } from '@/lib/services/orders'
 import { isValidWebhookSignature, type PaystackTransaction } from '@/lib/services/paystack'
 import { makeCourse, makeUser } from './factories'
 
@@ -166,5 +166,71 @@ describe('webhooks', () => {
     const event = { event: 'charge.success', data: { id: 5, reference: res.reference } }
     await expect(handlePaystackEvent(event, async () => { throw new Error('network down') })).rejects.toThrow('network down')
     expect(await handlePaystackEvent(event, verified(res.reference, course.priceAmount))).toBe('processed')
+  })
+})
+
+describe('backup check for missed confirmations', () => {
+  const HOUR = 60 * 60 * 1000
+  async function pendingOrder(price = 1_000_000) {
+    const tutor = await makeUser('tutor')
+    const buyer = await makeUser()
+    const course = await makeCourse(tutor.id, { priceAmount: price })
+    mockPaystackInit()
+    await startCheckout(buyer.id, [course.id])
+    vi.unstubAllGlobals()
+    const [order] = await db.select().from(orders).where(eq(orders.userId, buyer.id))
+    return { buyer, course, order }
+  }
+  /** Pretend the order was created / last checked some time ago. */
+  async function age(orderId: string, { created = 0, checked = 0 }) {
+    await db.update(orders).set({ createdAt: new Date(Date.now() - created), updatedAt: new Date(Date.now() - checked) }).where(eq(orders.id, orderId))
+  }
+  const hasAccess = async (userId: string, courseId: string) =>
+    (await db.select().from(enrollments).where(and(eq(enrollments.userId, userId), eq(enrollments.courseId, courseId)))).length === 1
+
+  it('unlocks the course when Paystack has confirmed a payment the site missed', async () => {
+    const { buyer, course, order } = await pendingOrder()
+    await age(order.id, { created: 10 * 60_000, checked: 10 * 60_000 })
+    expect(await recheckPendingOrders(buyer.id, verified(order.reference, 1_000_000))).toEqual(['paid'])
+    expect(await hasAccess(buyer.id, course.id)).toBe(true)
+  })
+
+  it('leaves a recent unfinished payment pending (the buyer may still be paying)', async () => {
+    const { buyer, course, order } = await pendingOrder()
+    await age(order.id, { created: 5 * 60_000, checked: 5 * 60_000 })
+    expect(await recheckPendingOrders(buyer.id, verified(order.reference, 1_000_000, 'abandoned'))).toEqual(['pending'])
+    const [after] = await db.select().from(orders).where(eq(orders.id, order.id))
+    expect(after.status).toBe('pending')
+    expect(await hasAccess(buyer.id, course.id)).toBe(false)
+  })
+
+  it('gives up on abandoned payments after a day', async () => {
+    const { buyer, order } = await pendingOrder()
+    await age(order.id, { created: 25 * HOUR, checked: HOUR })
+    expect(await recheckPendingOrders(buyer.id, verified(order.reference, 1_000_000, 'abandoned'))).toEqual(['failed'])
+    const [after] = await db.select().from(orders).where(eq(orders.id, order.id))
+    expect(after.status).toBe('failed')
+  })
+
+  it('does not ask Paystack again within a minute of the last check', async () => {
+    const { buyer, order } = await pendingOrder()
+    await age(order.id, { created: 10 * 60_000, checked: 5_000 })
+    const verify = vi.fn(verified(order.reference, 1_000_000))
+    expect(await recheckPendingOrders(buyer.id, verify)).toEqual([])
+    expect(verify).not.toHaveBeenCalled()
+  })
+
+  it('still refuses a payment for the wrong amount', async () => {
+    const { buyer, course, order } = await pendingOrder()
+    await age(order.id, { created: 10 * 60_000, checked: 10 * 60_000 })
+    expect(await recheckPendingOrders(buyer.id, verified(order.reference, 100))).toEqual(['failed'])
+    expect(await hasAccess(buyer.id, course.id)).toBe(false)
+  })
+
+  it('lets an admin rescue a failed order that Paystack now reports as paid', async () => {
+    const { buyer, course, order } = await pendingOrder()
+    await db.update(orders).set({ status: 'failed', failureReason: 'abandoned' }).where(eq(orders.id, order.id))
+    expect(await adminRecheckOrder(order.reference, verified(order.reference, 1_000_000))).toBe('paid')
+    expect(await hasAccess(buyer.id, course.id)).toBe(true)
   })
 })

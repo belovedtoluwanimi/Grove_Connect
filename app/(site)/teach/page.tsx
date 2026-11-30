@@ -8,6 +8,8 @@ import { SUBMISSION_RULES } from '@/lib/validation/course-rules'
 import { ButtonLink } from '@/components/ui/button'
 import { SubmitButton } from '@/components/ui/form-bits'
 import { SectionHeader } from '@/components/ui/misc'
+import { KineticText } from '@/components/motion/primitives'
+import { PageGlow } from '@/components/motion/decor'
 
 export const metadata: Metadata = {
   title: 'Teach on Grove',
@@ -38,9 +40,10 @@ export default async function TeachPage() {
 
   return (
     <>
-      <section className="container-page pb-16 pt-14 md:pb-24 md:pt-24">
+      <section className="relative isolate container-page pb-16 pt-14 md:pb-24 md:pt-24">
+        <PageGlow palette="grove" />
         <p className="eyebrow text-grove-300">Teach on Grove</p>
-        <h1 className="display mt-8 max-w-[15ch] text-display-xl">Teach what you know. Keep {share}%.</h1>
+        <h1 className="display mt-8 max-w-[15ch] text-display-xl"><KineticText text={`Teach what you know. *Keep ${share}%.*`} delay={0.1} /></h1>
         <div className="mt-10 grid gap-10 md:grid-cols-12 md:items-end">
           <p className="max-w-xl text-lg leading-relaxed text-paper/80 md:col-span-7">Editors, designers, developers, musicians, marketers — if people ask you how you do it, there’s a course in you. Grove gives you the tools, the review and the audience.</p>
           <div className="md:col-span-5 md:text-right">{cta}</div>

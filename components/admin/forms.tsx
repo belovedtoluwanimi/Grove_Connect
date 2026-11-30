@@ -9,7 +9,7 @@ import { FormResult } from '@/components/ui/form-bits'
 import { TextAreaField, SelectField } from '@/components/ui/field'
 import { SubNav } from '@/components/app/page-header'
 import type { ActionResult } from '@/lib/services/errors'
-import { approveCourseAction, markHandledAction, rejectCourseAction, reviewKycAction, setRoleAction, unpublishCourseAction, updatePayoutAction } from '@/app/actions/admin'
+import { approveCourseAction, markHandledAction, recheckOrderAction, rejectCourseAction, reviewKycAction, setRoleAction, unpublishCourseAction, updatePayoutAction } from '@/app/actions/admin'
 
 type Action = (prev: ActionResult | null, form: FormData) => Promise<ActionResult>
 
@@ -210,6 +210,17 @@ export function HandledButton({ messageId }: { messageId: string }) {
     <form action={action} className="space-y-2">
       <input type="hidden" name="id" value={messageId} />
       <Pending variant="outline">Mark handled</Pending>
+      <FormResult state={state} />
+    </form>
+  )
+}
+
+export function RecheckOrderButton({ reference }: { reference: string }) {
+  const [state, action] = useAction(recheckOrderAction)
+  return (
+    <form action={action} className="mt-2 space-y-2">
+      <input type="hidden" name="reference" value={reference} />
+      {!state?.ok && <Pending variant="outline">Check with Paystack</Pending>}
       <FormResult state={state} />
     </form>
   )
