@@ -34,7 +34,13 @@ export const env = {
   },
   /** Canonical public origin, e.g. https://grove-connect.vercel.app (no trailing slash). */
   get appUrl() {
-    return (optional('NEXT_PUBLIC_APP_URL') ?? 'http://localhost:3000').replace(/\/+$/, '')
+    const explicit = optional('NEXT_PUBLIC_APP_URL')
+    if (explicit) return explicit.replace(/\/+$/, '')
+    // Not set: on Vercel use the production domain it provides, so OAuth, Paystack and email links
+    // never point at localhost on the live site.
+    const vercel = optional('VERCEL_PROJECT_PRODUCTION_URL')
+    if (vercel) return `https://${vercel.replace(/^https?:\/\//, '').replace(/\/+$/, '')}`
+    return this.isProduction ? 'https://grove-connect.vercel.app' : 'http://localhost:3000'
   },
   /** Grove's commission on course sales, in basis points. 2000 = 20% (tutors keep 80%). */
   get platformFeeBps() {
