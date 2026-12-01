@@ -4,10 +4,12 @@ import { useEffect, useRef, useState } from 'react'
 import { CheckCircle2, XCircle } from 'lucide-react'
 import type { Lecture, QuizQuestion } from '@/lib/validation/curriculum'
 import { cn } from '@/lib/cn'
+import { AssignmentLecture } from './discussions'
 
-type Props = { lecture: Lecture; localVideoUrl: string | null; autoplay: boolean; speed: number; onFinished: () => void }
+type Props = { lecture: Lecture; localVideoUrl: string | null; autoplay: boolean; speed: number; onFinished: () => void; courseId: string; viewerMode: 'learner' | 'staff' }
 
-export function LectureContent({ lecture, localVideoUrl, autoplay, speed, onFinished }: Props) {
+export function LectureContent({ lecture, localVideoUrl, autoplay, speed, onFinished, courseId, viewerMode }: Props) {
+  if (lecture.type === 'assignment') return <AssignmentLecture courseId={courseId} lecture={lecture} mode={viewerMode} onFinished={onFinished} />
   if (lecture.type === 'video' || lecture.type === 'video_slide') {
     return (
       <div className={cn('bg-black', lecture.type === 'video_slide' && 'lg:grid lg:grid-cols-[3fr_2fr]')}>

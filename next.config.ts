@@ -59,6 +59,11 @@ const nextConfig: NextConfig = {
       { source: '/pricing', destination: '/teach', permanent: true },
       { source: '/blog', destination: '/', permanent: false },
       { source: '/tools', destination: '/courses', permanent: false },
+      // Company pages were removed so the site focuses on courses.
+      { source: '/about', destination: '/courses', permanent: true },
+      { source: '/community', destination: '/courses', permanent: true },
+      { source: '/mentorship', destination: '/courses', permanent: true },
+      { source: '/careers', destination: '/teach', permanent: true },
     ]
   },
 }

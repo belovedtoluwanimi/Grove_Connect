@@ -21,6 +21,8 @@ export function AdminNav({ counts }: { counts: { review: number; payouts: number
     { href: '/admin/users', label: 'Users', count: counts.kyc },
     { href: '/admin/payouts', label: 'Payouts', count: counts.payouts },
     { href: '/admin/orders', label: 'Orders' },
+    { href: '/admin/subscriptions', label: 'Grove Plus' },
+    { href: '/studio/coupons', label: 'Coupons & sales' },
     { href: '/admin/inbox', label: 'Inbox', count: counts.inbox },
   ]
   const current = items.filter((i) => i.href === '/admin' ? pathname === '/admin' : pathname.startsWith(i.href)).at(-1)?.href ?? '/admin'

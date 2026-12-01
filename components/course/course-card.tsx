@@ -30,7 +30,7 @@ export function CourseThumb({ src, title, category, className, priority, sizes =
       ) : (
         <div className={cn('relative flex h-full flex-col justify-between overflow-hidden bg-gradient-to-br p-5', categoryTone(category).fill)} aria-hidden>
           <span className="absolute -right-10 -top-10 size-40 animate-blob rounded-full bg-white/20 blur-2xl" />
-          <span className="eyebrow relative text-white/85">{category ?? 'Grove Academy'}</span>
+          <span className="eyebrow relative text-white/85">{category ?? 'Course'}</span>
           <span className="display relative line-clamp-3 text-2xl text-white">{title}</span>
         </div>
       )}

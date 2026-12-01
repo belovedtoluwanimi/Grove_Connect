@@ -16,6 +16,7 @@ const TYPE_LABEL: Record<Lecture['type'], string> = {
   article: 'Article',
   quiz: 'Quiz',
   practice_test: 'Practice test',
+  assignment: 'Assignment',
 }
 
 type Props = {
@@ -37,7 +38,7 @@ export function LectureEditor({ lecture, number, open, onToggle, onChange, onDel
   const id = `lec-${lecture.id}`
   const isVideo = lecture.type === 'video' || lecture.type === 'video_slide'
   const missing =
-    (isVideo && !lecture.videoUrl) || (lecture.type === 'article' && !lecture.content?.replace(/<[^>]*>/g, '').trim()) || ((lecture.type === 'quiz' || lecture.type === 'practice_test') && !lecture.quizData?.length)
+    (isVideo && !lecture.videoUrl) || ((lecture.type === 'article' || lecture.type === 'assignment') && !lecture.content?.replace(/<[^>]*>/g, '').trim()) || ((lecture.type === 'quiz' || lecture.type === 'practice_test') && !lecture.quizData?.length)
 
   return (
     <li className="border hairline bg-ink">
@@ -110,6 +111,14 @@ export function LectureEditor({ lecture, number, open, onToggle, onChange, onDel
             <div className="space-y-2">
               <p className="text-sm font-medium">Article</p>
               <RichText label={`Article for ${lecture.title}`} value={lecture.content ?? ''} onChange={(content) => set({ content })} readOnly={readOnly} />
+            </div>
+          )}
+
+          {lecture.type === 'assignment' && (
+            <div className="space-y-2">
+              <p className="text-sm font-medium">Assignment instructions</p>
+              <p className="text-xs text-mute">Explain what learners should make and how to submit it. They’ll write a short description and can add a link (Drive, GitHub, Behance…). You review submissions and give feedback in Studio → Assignments.</p>
+              <RichText label={`Instructions for ${lecture.title}`} value={lecture.content ?? ''} onChange={(content) => set({ content })} readOnly={readOnly} />
             </div>
           )}
 

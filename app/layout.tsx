@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   title: { default: `${SITE.name} — ${SITE.tagline}`, template: `%s · ${SITE.name}` },
   description: SITE.description,
   applicationName: SITE.name,
-  keywords: ['Grove Connect', 'Grove Academy', 'online courses Nigeria', 'creator education', 'learn video editing', 'learn web development', 'teach online Nigeria', 'Kwara'],
+  keywords: ['online courses', 'online courses Nigeria', 'learn web development', 'learn UI design', 'learn video editing', 'digital marketing course', 'courses with certificates', 'Grove Connect'],
   openGraph: { type: 'website', siteName: SITE.name, locale: 'en_NG', url: '/', title: `${SITE.name} — ${SITE.tagline}`, description: SITE.description },
   twitter: { card: 'summary_large_image', title: SITE.name, description: SITE.description },
   alternates: { canonical: '/' },

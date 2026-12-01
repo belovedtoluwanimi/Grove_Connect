@@ -1,23 +1,10 @@
 'use client'
 
 import { useActionState } from 'react'
-import { contactAction, waitlistAction } from '@/app/actions/account'
+import { contactAction } from '@/app/actions/account'
 import { TextField, TextAreaField, SelectField } from '@/components/ui/field'
 import { FormResult, SubmitButton } from '@/components/ui/form-bits'
 import { CONTACT_TOPICS } from '@/lib/contact-topics'
-
-export function WaitlistForm({ list, cta = 'Join the waitlist' }: { list: 'mentorship' | 'community'; cta?: string }) {
-  const [state, action] = useActionState(waitlistAction.bind(null, list), null)
-  if (state?.ok) return <FormResult state={state} />
-  return (
-    <form action={action} className="flex max-w-md flex-col gap-3 sm:flex-row sm:items-end">
-      <TextField label="Email" name="email" type="email" autoComplete="email" required className="flex-1" />
-      <SubmitButton pendingText="Joining…">{cta}</SubmitButton>
-      <div className="sm:hidden"><FormResult state={state} /></div>
-      <div className="hidden sm:block sm:w-full"><FormResult state={state} /></div>
-    </form>
-  )
-}
 
 export function ContactForm({ defaultTopic }: { defaultTopic?: string }) {
   const [state, action] = useActionState(contactAction, null)

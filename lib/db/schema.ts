@@ -34,7 +34,9 @@ export const kycStatus = pgEnum('kyc_status', ['none', 'pending', 'verified', 'r
 export const courseStatus = pgEnum('course_status', ['draft', 'in_review', 'published', 'rejected', 'archived'])
 export const courseLevel = pgEnum('course_level', ['beginner', 'intermediate', 'advanced', 'all'])
 export const orderStatus = pgEnum('order_status', ['pending', 'paid', 'failed', 'refunded'])
-export const enrollmentSource = pgEnum('enrollment_source', ['purchase', 'free', 'admin', 'legacy'])
+export const enrollmentSource = pgEnum('enrollment_source', ['purchase', 'free', 'admin', 'legacy', 'gift', 'subscription'])
+export const orderKind = pgEnum('order_kind', ['courses', 'subscription'])
+export const subscriptionPlan = pgEnum('subscription_plan', ['monthly', 'annual', 'team'])
 export const payoutMethod = pgEnum('payout_method', ['bank', 'paypal', 'crypto'])
 export const payoutStatus = pgEnum('payout_status', ['pending', 'processing', 'paid', 'failed', 'cancelled'])
 export const notificationType = pgEnum('notification_type', ['info', 'success', 'warning'])
@@ -76,9 +78,11 @@ export const users = pgTable(
     preferences: jsonb('preferences').$type<UserPreferences>().notNull().default({}),
     twoFactorEnabled: boolean('two_factor_enabled').notNull().default(false),
     kycStatus: kycStatus('kyc_status').notNull().default('none'),
+    /** Public code for affiliate links (?ref=CODE). Created on first visit to the affiliate page. */
+    referralCode: text('referral_code'),
     ...timestamps,
   },
-  (t) => [uniqueIndex('users_email_key').on(sql`lower(${t.email})`), index('users_role_idx').on(t.role)],
+  (t) => [uniqueIndex('users_email_key').on(sql`lower(${t.email})`), index('users_role_idx').on(t.role), uniqueIndex('users_referral_code_key').on(t.referralCode)],
 )
 
 export const sessions = pgTable(
@@ -168,6 +172,8 @@ export const courses = pgTable(
     welcomeMessage: text('welcome_message'),
     congratsMessage: text('congrats_message'),
     status: courseStatus('status').notNull().default('draft'),
+    /** Instructor opted in to Grove Plus: subscribers can take it, and it earns from the subscription pool. */
+    inSubscription: boolean('in_subscription').notNull().default(false),
     qualityScore: integer('quality_score'),
     reviewFlags: jsonb('review_flags').$type<string[]>().notNull().default([]),
     rejectionReason: text('rejection_reason'),
@@ -180,6 +186,7 @@ export const courses = pgTable(
     index('courses_status_idx').on(t.status),
     index('courses_instructor_idx').on(t.instructorId),
     index('courses_category_idx').on(t.category),
+    index('courses_title_trgm_idx').using('gin', sql`${t.title} gin_trgm_ops`),
     check('courses_price_nonnegative', sql`${t.priceAmount} >= 0`),
   ],
 )
@@ -198,6 +205,8 @@ export const enrollments = pgTable(
     source: enrollmentSource('source').notNull(),
     lastAccessedAt: timestamp('last_accessed_at', { withTimezone: true }),
     completedAt: timestamp('completed_at', { withTimezone: true }),
+    /** Last "keep going" reminder email, so learners are nudged at most once a fortnight. */
+    nudgedAt: timestamp('nudged_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -283,6 +292,19 @@ export const orders = pgTable(
     providerTransactionId: text('provider_transaction_id'),
     paidAt: timestamp('paid_at', { withTimezone: true }),
     failureReason: text('failure_reason'),
+    kind: orderKind('kind').notNull().default('courses'),
+    /** Subscription orders: which plan, how many seats, and (for teams) which organisation. */
+    subscriptionPlan: subscriptionPlan('subscription_plan'),
+    seats: integer('seats'),
+    organizationId: uuid('organization_id').references(() => organizations.id, { onDelete: 'set null' }),
+    /** Gift orders: the courses go to this person instead of the buyer. */
+    giftRecipientEmail: text('gift_recipient_email'),
+    giftRecipientName: text('gift_recipient_name'),
+    giftMessage: text('gift_message'),
+    /** Whoever's affiliate link brought the buyer here (never the buyer themself). */
+    affiliateId: uuid('affiliate_id').references(() => users.id, { onDelete: 'set null' }),
+    /** Abandoned-checkout reminder, sent at most once per order. */
+    reminderSentAt: timestamp('reminder_sent_at', { withTimezone: true }),
     ...timestamps,
   },
   (t) => [
@@ -311,6 +333,9 @@ export const orderItems = pgTable(
     unitAmount: integer('unit_amount').notNull(),
     platformFeeAmount: integer('platform_fee_amount').notNull(),
     instructorAmount: integer('instructor_amount').notNull(),
+    /** Course price before any coupon, for receipts and reporting. */
+    listAmount: integer('list_amount'),
+    couponId: uuid('coupon_id').references(() => coupons.id, { onDelete: 'set null' }),
   },
   (t) => [
     uniqueIndex('order_items_order_course_key').on(t.orderId, t.courseId),
@@ -397,6 +422,239 @@ export const kycSubmissions = pgTable(
 )
 
 // ---------------------------------------------------------------------------
+// Marketplace: wishlist, coupons, gifts, affiliates
+// ---------------------------------------------------------------------------
+
+export const wishlistItems = pgTable(
+  'wishlist_items',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    courseId: uuid('course_id')
+      .notNull()
+      .references(() => courses.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.courseId] }), index('wishlist_course_idx').on(t.courseId)],
+)
+
+/** Percentage-off codes. A null course means a site-wide sale (admins only). */
+export const coupons = pgTable(
+  'coupons',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    code: text('code').notNull(),
+    courseId: uuid('course_id').references(() => courses.id, { onDelete: 'cascade' }),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    percentOff: integer('percent_off').notNull(),
+    maxRedemptions: integer('max_redemptions'),
+    redemptionCount: integer('redemption_count').notNull().default(0),
+    startsAt: timestamp('starts_at', { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    active: boolean('active').notNull().default(true),
+    /** Site-wide sales only: applies at checkout without the buyer typing the code. */
+    autoApply: boolean('auto_apply').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('coupons_code_key').on(sql`upper(${t.code})`),
+    index('coupons_course_idx').on(t.courseId),
+    check('coupons_percent_range', sql`${t.percentOff} between 1 and 100`),
+  ],
+)
+
+/** One row per gifted course. The recipient redeems the code to enrol. */
+export const gifts = pgTable(
+  'gifts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    code: text('code').notNull(),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => orders.id, { onDelete: 'cascade' }),
+    courseId: uuid('course_id')
+      .notNull()
+      .references(() => courses.id, { onDelete: 'cascade' }),
+    senderId: uuid('sender_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    recipientEmail: text('recipient_email').notNull(),
+    recipientName: text('recipient_name'),
+    message: text('message'),
+    redeemedBy: uuid('redeemed_by').references(() => users.id, { onDelete: 'set null' }),
+    redeemedAt: timestamp('redeemed_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('gifts_code_key').on(t.code), uniqueIndex('gifts_order_course_key').on(t.orderId, t.courseId)],
+)
+
+/** Commission earned by an affiliate on a paid order. Paid from the platform's share, never the instructor's. */
+export const affiliateCommissions = pgTable(
+  'affiliate_commissions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => orders.id, { onDelete: 'cascade' }),
+    affiliateId: uuid('affiliate_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    amount: integer('amount').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('affiliate_commissions_order_key').on(t.orderId), index('affiliate_commissions_affiliate_idx').on(t.affiliateId), check('affiliate_commissions_positive', sql`${t.amount} > 0`)],
+)
+
+// ---------------------------------------------------------------------------
+// Subscriptions & teams
+// ---------------------------------------------------------------------------
+
+export const organizations = pgTable(
+  'organizations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    name: text('name').notNull(),
+    ownerId: uuid('owner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    ...timestamps,
+  },
+  (t) => [index('organizations_owner_idx').on(t.ownerId)],
+)
+
+/** Invited by email; `userId` is filled in when the person accepts. */
+export const organizationMembers = pgTable(
+  'organization_members',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    email: text('email').notNull(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    role: text('role', { enum: ['owner', 'member'] }).notNull().default('member'),
+    invitedAt: timestamp('invited_at', { withTimezone: true }).notNull().defaultNow(),
+    joinedAt: timestamp('joined_at', { withTimezone: true }),
+  },
+  (t) => [uniqueIndex('organization_members_email_key').on(t.organizationId, sql`lower(${t.email})`), index('organization_members_user_idx').on(t.userId)],
+)
+
+/** Grove Plus access. Personal plans belong to a user; team plans to an organisation. */
+export const subscriptions = pgTable(
+  'subscriptions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    organizationId: uuid('organization_id').references(() => organizations.id, { onDelete: 'cascade' }),
+    plan: subscriptionPlan('plan').notNull(),
+    seats: integer('seats').notNull().default(1),
+    currentPeriodEnd: timestamp('current_period_end', { withTimezone: true }).notNull(),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex('subscriptions_user_key').on(t.userId),
+    uniqueIndex('subscriptions_org_key').on(t.organizationId),
+    check('subscriptions_owner', sql`(${t.userId} is null) <> (${t.organizationId} is null)`),
+  ],
+)
+
+/** Monthly share of the subscription pool credited to an instructor, by learner engagement. */
+export const subscriptionEarnings = pgTable(
+  'subscription_earnings',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    month: text('month').notNull(),
+    instructorId: uuid('instructor_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    amount: integer('amount').notNull(),
+    lessonsCompleted: integer('lessons_completed').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('subscription_earnings_month_instructor_key').on(t.month, t.instructorId)],
+)
+
+// ---------------------------------------------------------------------------
+// Course community: Q&A, announcements, assignments
+// ---------------------------------------------------------------------------
+
+export const courseQuestions = pgTable(
+  'course_questions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    courseId: uuid('course_id')
+      .notNull()
+      .references(() => courses.id, { onDelete: 'cascade' }),
+    lectureId: text('lecture_id'),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    body: text('body').notNull().default(''),
+    ...timestamps,
+  },
+  (t) => [index('course_questions_course_idx').on(t.courseId, t.createdAt)],
+)
+
+export const courseAnswers = pgTable(
+  'course_answers',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    questionId: uuid('question_id')
+      .notNull()
+      .references(() => courseQuestions.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    body: text('body').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('course_answers_question_idx').on(t.questionId)],
+)
+
+export const courseAnnouncements = pgTable(
+  'course_announcements',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    courseId: uuid('course_id')
+      .notNull()
+      .references(() => courses.id, { onDelete: 'cascade' }),
+    authorId: uuid('author_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    body: text('body').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('course_announcements_course_idx').on(t.courseId, t.createdAt)],
+)
+
+export const assignmentSubmissions = pgTable(
+  'assignment_submissions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    courseId: uuid('course_id')
+      .notNull()
+      .references(() => courses.id, { onDelete: 'cascade' }),
+    lectureId: text('lecture_id').notNull(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    body: text('body').notNull(),
+    link: text('link'),
+    feedback: text('feedback'),
+    feedbackBy: uuid('feedback_by').references(() => users.id, { onDelete: 'set null' }),
+    feedbackAt: timestamp('feedback_at', { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex('assignment_submissions_user_lecture_key').on(t.userId, t.courseId, t.lectureId), index('assignment_submissions_course_idx').on(t.courseId)],
+)
+
+// ---------------------------------------------------------------------------
 // Communication & operations
 // ---------------------------------------------------------------------------
 
@@ -456,6 +714,8 @@ export const auditLogs = pgTable(
 export type User = typeof users.$inferSelect
 export type Course = typeof courses.$inferSelect
 export type Order = typeof orders.$inferSelect
+export type Coupon = typeof coupons.$inferSelect
+export type SubscriptionPlan = (typeof subscriptionPlan.enumValues)[number]
 export type Role = (typeof userRole.enumValues)[number]
 export type CourseStatus = (typeof courseStatus.enumValues)[number]
 export type CourseLevel = (typeof courseLevel.enumValues)[number]

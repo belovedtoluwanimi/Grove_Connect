@@ -1,8 +1,9 @@
+import { getEntitledEnrollment } from '@/lib/services/subscriptions'
 import { NextResponse } from 'next/server'
-import { and, eq } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { courses, enrollments } from '@/lib/db/schema'
+import { courses } from '@/lib/db/schema'
 import { getCurrentUser } from '@/lib/auth/session'
 import { allLectures, parseStoredCurriculum } from '@/lib/validation/curriculum'
 import { rateLimit } from '@/lib/rate-limit'
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
   const [course] = await db.select({ title: courses.title, instructorId: courses.instructorId, curriculum: courses.curriculum }).from(courses).where(eq(courses.id, courseId))
   if (!course) return NextResponse.json({ error: 'Course not found.' }, { status: 404 })
   if (course.instructorId !== user.id && user.role !== 'admin') {
-    const [enrolled] = await db.select({ id: enrollments.id }).from(enrollments).where(and(eq(enrollments.userId, user.id), eq(enrollments.courseId, courseId)))
+    const enrolled = await getEntitledEnrollment(user.id, courseId)
     if (!enrolled) return NextResponse.json({ error: 'Enrol in this course to use the AI tutor.' }, { status: 403 })
   }
   if (!(await rateLimit(`ai:${user.id}`, 30, 3600))) return NextResponse.json({ error: 'You’ve reached the hourly limit for the AI tutor. Try again later.' }, { status: 429 })

@@ -48,6 +48,13 @@ export function integrationStatus(): Integration[] {
       ],
     },
     {
+      key: 'cron',
+      name: 'Scheduled reminder emails',
+      enabled: Boolean(env.cronSecret),
+      impact: 'No abandoned-checkout reminders, “keep going” nudges or Grove Plus renewal reminders are sent. The daily job in vercel.json is refused without it.',
+      vars: ['CRON_SECRET'],
+    },
+    {
       key: 'cloudinary',
       name: 'Cloudinary uploads',
       enabled: Boolean(env.cloudinary),

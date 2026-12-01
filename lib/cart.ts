@@ -47,3 +47,37 @@ export function subscribeCart(callback: () => void) {
     window.removeEventListener('storage', callback)
   }
 }
+
+// ---------------------------------------------------------------------------
+// Coupon codes. Stored separately; the server decides whether (and where) each one applies.
+// ---------------------------------------------------------------------------
+
+const COUPON_KEY = 'grove_cart_coupons'
+
+export function readCoupons(): string[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(COUPON_KEY) ?? '[]') as unknown
+    if (!Array.isArray(raw)) return []
+    return [...new Set(raw.filter((c): c is string => typeof c === 'string').map((c) => c.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 40)).filter(Boolean))].slice(0, 5)
+  } catch {
+    return []
+  }
+}
+
+function writeCoupons(codes: string[]) {
+  try {
+    localStorage.setItem(COUPON_KEY, JSON.stringify(codes.slice(0, 5)))
+  } catch {
+    /* storage unavailable */
+  }
+  window.dispatchEvent(new Event(EVENT))
+}
+
+export function addCoupon(code: string) {
+  const clean = code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 40)
+  if (clean) writeCoupons([clean, ...readCoupons().filter((c) => c !== clean)])
+}
+
+export function removeCoupon(code: string) {
+  writeCoupons(readCoupons().filter((c) => c !== code))
+}

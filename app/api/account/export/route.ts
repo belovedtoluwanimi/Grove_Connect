@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { eq } from 'drizzle-orm'
 import { db } from '@/lib/db'
-import { certificates, courses, enrollments, kycSubmissions, lectureProgress, notifications, orderItems, orders, payoutRequests, reviews, users } from '@/lib/db/schema'
+import { affiliateCommissions, assignmentSubmissions, certificates, courseAnswers, courseQuestions, courses, enrollments, gifts, kycSubmissions, lectureProgress, notifications, orderItems, orders, organizationMembers, payoutRequests, reviews, subscriptionEarnings, subscriptions, users, wishlistItems } from '@/lib/db/schema'
 import { getCurrentUser } from '@/lib/auth/session'
 import { rateLimit } from '@/lib/rate-limit'
 
@@ -28,6 +28,16 @@ export async function GET() {
     payoutRequests: await db.select().from(payoutRequests).where(eq(payoutRequests.userId, user.id)),
     identityVerification: await db.select({ status: kycSubmissions.status, idType: kycSubmissions.idType, submittedAt: kycSubmissions.createdAt }).from(kycSubmissions).where(eq(kycSubmissions.userId, user.id)),
     notifications: await db.select().from(notifications).where(eq(notifications.userId, user.id)),
+    wishlist: await db.select().from(wishlistItems).where(eq(wishlistItems.userId, user.id)),
+    questions: await db.select().from(courseQuestions).where(eq(courseQuestions.userId, user.id)),
+    answers: await db.select().from(courseAnswers).where(eq(courseAnswers.userId, user.id)),
+    assignmentSubmissions: await db.select().from(assignmentSubmissions).where(eq(assignmentSubmissions.userId, user.id)),
+    giftsSent: await db.select().from(gifts).where(eq(gifts.senderId, user.id)),
+    giftsRedeemed: await db.select().from(gifts).where(eq(gifts.redeemedBy, user.id)),
+    subscription: await db.select().from(subscriptions).where(eq(subscriptions.userId, user.id)),
+    teamMemberships: await db.select().from(organizationMembers).where(eq(organizationMembers.userId, user.id)),
+    affiliateCommissions: await db.select().from(affiliateCommissions).where(eq(affiliateCommissions.affiliateId, user.id)),
+    plusEarnings: await db.select().from(subscriptionEarnings).where(eq(subscriptionEarnings.instructorId, user.id)),
   }
   return new NextResponse(JSON.stringify(data, null, 2), {
     headers: {

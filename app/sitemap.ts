@@ -7,7 +7,7 @@ import { SITE } from '@/lib/site'
 export const revalidate = 3600
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const pages = ['', '/courses', '/teach', '/about', '/community', '/mentorship', '/careers', '/contact', '/privacy', '/terms'].map((path) => ({
+  const pages = ['', '/courses', '/plus', '/teach', '/contact', '/privacy', '/terms'].map((path) => ({
     url: `${SITE.url}${path}`,
     changeFrequency: path === '/courses' || path === '' ? ('daily' as const) : ('monthly' as const),
     priority: path === '' ? 1 : path === '/courses' ? 0.9 : 0.6,

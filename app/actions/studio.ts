@@ -62,7 +62,7 @@ export async function deleteCourseAction(courseId: string): Promise<ActionResult
 
 export async function submitKycAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
   return runAction(async () => {
-    const user = await assertUser(['tutor'])
+    const user = await assertUser()
     await submitKyc(user.id, { legalName: form.get('legalName'), idType: form.get('idType'), idNumber: form.get('idNumber') })
     revalidatePath('/studio', 'layout')
     return { ok: true, message: 'Thanks — a Grove admin will review your details, usually within two working days.' }
@@ -71,7 +71,7 @@ export async function submitKycAction(_prev: ActionResult | null, form: FormData
 
 export async function savePayoutAccountAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
   return runAction(async () => {
-    const user = await assertUser(['tutor'])
+    const user = await assertUser()
     const method = String(form.get('method') ?? '')
     const input =
       method === 'bank'
@@ -87,7 +87,7 @@ export async function savePayoutAccountAction(_prev: ActionResult | null, form: 
 
 export async function requestPayoutAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
   return runAction(async () => {
-    const user = await assertUser(['tutor'])
+    const user = await assertUser()
     const naira = Number(String(form.get('amount') ?? '').replace(/[,\s₦]/g, ''))
     if (!Number.isFinite(naira) || naira <= 0) throw new ServiceError('Enter an amount in naira.')
     await requestPayout(user.id, toMinor(naira))

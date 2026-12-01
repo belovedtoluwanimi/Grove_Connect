@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { isAllowedMediaUrl, isSafeExternalUrl } from '@/lib/media'
 
-export const LECTURE_TYPES = ['video', 'video_slide', 'article', 'quiz', 'practice_test'] as const
+export const LECTURE_TYPES = ['video', 'video_slide', 'article', 'quiz', 'practice_test', 'assignment'] as const
 export type LectureType = (typeof LECTURE_TYPES)[number]
 
 const id = z.string().trim().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/, 'Invalid id')

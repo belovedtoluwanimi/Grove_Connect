@@ -30,7 +30,7 @@ export default async function EarningsPage() {
 
   return (
     <>
-      <PageHeader eyebrow="Tutor studio" title="Earnings" description={`Calculated from confirmed sales after Grove’s ${env.platformFeeBps / 100}% fee. Payouts are reviewed and sent by the Grove team in naira.`} />
+      <PageHeader eyebrow="Tutor studio" title="Earnings" description={`Calculated from confirmed sales after Grove’s ${env.platformFeeBps / 100}% fee, plus your Grove Plus and affiliate earnings. Payouts are reviewed and sent by the Grove team in naira.`} />
 
       <section aria-label="Balances" className="mt-10 grid grid-cols-2 gap-6 lg:grid-cols-5">
         <Stat label="Available" value={formatMoney(earnings.available)} />
@@ -38,6 +38,20 @@ export default async function EarningsPage() {
         <Stat label="Paid out" value={formatMoney(earnings.paidOut)} />
         <Stat label="Lifetime net" value={formatMoney(earnings.netEarnings)} hint={`${formatMoney(earnings.grossSales)} gross`} />
         <Stat label="Sales" value={earnings.salesCount.toLocaleString()} />
+      </section>
+
+      <section aria-label="Where your earnings come from" className="mt-8 grid gap-px border hairline bg-white/10 sm:grid-cols-3">
+        {[
+          ['Course sales', earnings.salesEarnings, 'Your share of every paid enrolment.'],
+          ['Grove Plus', earnings.plusEarnings, 'Monthly share of the subscription pool, by lessons learners complete in your Plus courses.'],
+          ['Affiliate', earnings.affiliateEarnings, 'Commission from sales through your referral links.'],
+        ].map(([label, amount, hint]) => (
+          <div key={label as string} className="bg-ink p-5">
+            <p className="eyebrow text-[0.68rem] text-mute">{label}</p>
+            <p className="display mt-2 text-2xl tabular">{formatMoney(amount as number)}</p>
+            <p className="mt-2 text-xs leading-relaxed text-mute">{hint}</p>
+          </div>
+        ))}
       </section>
 
       <div className="mt-14 grid gap-14 lg:grid-cols-2">

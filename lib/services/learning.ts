@@ -6,6 +6,7 @@ import { allLectures, parseStoredCurriculum } from '@/lib/validation/curriculum'
 import { randomToken } from '@/lib/auth/crypto'
 import { ServiceError } from './errors'
 import { notify } from './notifications'
+import { getEntitledEnrollment } from './subscriptions'
 
 type Viewer = { id: string; role: Role }
 
@@ -18,7 +19,7 @@ export async function getLearningContext(viewer: Viewer, slug: string) {
     .where(eq(courses.slug, slug))
   if (!row) return { status: 'not_found' as const }
   const { course } = row
-  const [enrollment] = await db.select().from(enrollments).where(and(eq(enrollments.userId, viewer.id), eq(enrollments.courseId, course.id)))
+  const enrollment = await getEntitledEnrollment(viewer.id, course.id)
   const isOwner = course.instructorId === viewer.id
   const allowed = Boolean(enrollment) || isOwner || viewer.role === 'admin'
   if (!allowed) return { status: 'forbidden' as const, slug: course.slug, published: course.status === 'published' }
@@ -48,7 +49,7 @@ export async function getLearningContext(viewer: Viewer, slug: string) {
 
 export async function setLectureComplete(userId: string, courseId: string, lectureId: string, complete: boolean) {
   if (!z.uuid().safeParse(courseId).success) throw new ServiceError('Course not found.')
-  const [enrollment] = await db.select().from(enrollments).where(and(eq(enrollments.userId, userId), eq(enrollments.courseId, courseId)))
+  const enrollment = await getEntitledEnrollment(userId, courseId)
   if (!enrollment) throw new ServiceError('Enrol in this course to track progress.', 'forbidden')
   const [course] = await db.select({ curriculum: courses.curriculum, title: courses.title, slug: courses.slug }).from(courses).where(eq(courses.id, courseId))
   const lectures = allLectures(parseStoredCurriculum(course?.curriculum))
@@ -87,7 +88,7 @@ const reviewSchema = z.object({ rating: z.number().int().min(1, 'Choose a rating
 export async function saveReview(userId: string, courseId: string, input: unknown) {
   const parsed = reviewSchema.safeParse(input)
   if (!parsed.success) throw new ServiceError(parsed.error.issues[0].message)
-  const [enrollment] = await db.select({ id: enrollments.id }).from(enrollments).where(and(eq(enrollments.userId, userId), eq(enrollments.courseId, courseId)))
+  const enrollment = await getEntitledEnrollment(userId, courseId)
   if (!enrollment) throw new ServiceError('Only enrolled students can review this course.', 'forbidden')
   await db
     .insert(reviews)

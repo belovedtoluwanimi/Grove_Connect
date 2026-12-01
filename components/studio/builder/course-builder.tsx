@@ -304,6 +304,17 @@ export function CourseBuilder({ courseId, slug, initialStatus, rejectionReason, 
                     </dl>
                   )}
                 </div>
+                <div className="border-t hairline pt-6">
+                  <label className="flex items-start gap-3">
+                    <input type="checkbox" checked={data.inSubscription} onChange={(e) => update({ inSubscription: e.target.checked })} className="mt-1 size-4 shrink-0 accent-[#1fa971]" />
+                    <span>
+                      <span className="font-medium">Include in Grove Plus</span>
+                      <span className="mt-1 block max-w-xl text-sm leading-relaxed text-mute">
+                        Grove Plus subscribers can take this course as part of their plan. You still earn from every regular sale, and each month you also get a share of the subscription pool based on how many lessons subscribers complete in your courses. You can opt out at any time; subscribers lose access when you do.
+                      </span>
+                    </span>
+                  </label>
+                </div>
               </>
             )}
 

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { contactMessages, waitlistEntries } from '@/lib/db/schema'
+import { contactMessages } from '@/lib/db/schema'
 import { env } from '@/lib/env'
 import { sendEmail } from '@/lib/email'
 import { ServiceError } from './errors'
@@ -30,10 +30,4 @@ export async function submitContact(input: unknown) {
       paragraphs: [`From: ${parsed.data.name} <${parsed.data.email}>`, parsed.data.message],
     })
   }
-}
-
-export async function joinWaitlist(list: 'mentorship' | 'community', emailInput: unknown) {
-  const email = emailSchema.safeParse(emailInput)
-  if (!email.success) throw new ServiceError('Enter a valid email address.')
-  await db.insert(waitlistEntries).values({ list, email: email.data }).onConflictDoNothing()
 }

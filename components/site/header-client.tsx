@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
-import { Bell, LayoutDashboard, LogOut, Menu, Settings, Shield, ShoppingBag, Video, X } from 'lucide-react'
+import { Bell, Heart, LayoutDashboard, LogOut, Menu, Settings, Share2, Shield, ShoppingBag, Sparkles, Users, Video, X } from 'lucide-react'
 import { useCart } from '@/lib/use-cart'
 import { Avatar } from '@/components/ui/misc'
 import { logOutAction } from '@/app/actions/auth'
@@ -35,6 +35,10 @@ type Account = { name: string; email: string; avatarUrl: string | null; role: Ro
 function accountLinks(role: Role) {
   return [
     { href: '/dashboard', label: 'My learning', icon: LayoutDashboard },
+    { href: '/wishlist', label: 'Wishlist', icon: Heart },
+    { href: '/plus', label: 'Grove Plus', icon: Sparkles },
+    { href: '/teams', label: 'Teams', icon: Users },
+    { href: '/affiliate', label: 'Affiliate program', icon: Share2 },
     ...(role === 'tutor' || role === 'admin' ? [{ href: '/studio', label: 'Tutor studio', icon: Video }] : []),
     ...(role === 'admin' ? [{ href: '/admin', label: 'Admin', icon: Shield }] : []),
     { href: '/notifications', label: 'Notifications', icon: Bell },
@@ -125,6 +129,8 @@ export function MobileNav({ nav, signedIn }: { nav: readonly { href: string; lab
               {signedIn ? (
                 <>
                   <Link href="/dashboard" className="border hairline px-4 py-3 text-center">My learning</Link>
+                  <Link href="/wishlist" className="border hairline px-4 py-3 text-center">Wishlist</Link>
+                  <Link href="/plus" className="border hairline px-4 py-3 text-center">Grove Plus</Link>
                   <Link href="/settings" className="border hairline px-4 py-3 text-center">Settings</Link>
                   <form action={logOutAction}>
                     <button type="submit" className="w-full px-4 py-3 text-mute">Sign out</button>

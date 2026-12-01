@@ -9,7 +9,7 @@ import { assertUser } from '@/lib/auth/session'
 import { runAction, ServiceError, type ActionResult } from '@/lib/services/errors'
 import { isAllowedMediaUrl, isSafeExternalUrl } from '@/lib/media'
 import { nameSchema } from '@/lib/services/auth'
-import { joinWaitlist, submitContact } from '@/lib/services/community'
+import { submitContact } from '@/lib/services/community'
 import { rateLimit } from '@/lib/rate-limit'
 import { requestMeta } from '@/lib/auth/session'
 
@@ -75,15 +75,6 @@ export async function contactAction(_prev: ActionResult | null, form: FormData):
     const { ip } = await requestMeta()
     if (!(await rateLimit(`contact:${ip}`, 5, 3600))) throw new ServiceError('You’ve sent a few messages already. Please try again later.')
     await submitContact({ name: form.get('name'), email: form.get('email'), topic: form.get('topic'), message: form.get('message') })
-    return { ok: true, message: 'Thanks — your message is with the Grove team. We usually reply within two working days.' }
-  })
-}
-
-export async function waitlistAction(list: 'mentorship' | 'community', _prev: ActionResult | null, form: FormData): Promise<ActionResult> {
-  return runAction(async () => {
-    const { ip } = await requestMeta()
-    if (!(await rateLimit(`waitlist:${ip}`, 10, 3600))) throw new ServiceError('Please try again later.')
-    await joinWaitlist(list, form.get('email'))
-    return { ok: true, message: 'You’re on the list. We’ll email you when it opens.' }
+    return { ok: true, message: 'Thanks — your message is with our support team. We usually reply within two working days.' }
   })
 }

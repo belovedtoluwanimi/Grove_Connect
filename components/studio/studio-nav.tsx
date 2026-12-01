@@ -6,6 +6,10 @@ import { SubNav } from '@/components/app/page-header'
 const ITEMS = [
   { href: '/studio', label: 'Overview' },
   { href: '/studio/courses', label: 'Courses' },
+  { href: '/studio/coupons', label: 'Coupons' },
+  { href: '/studio/questions', label: 'Q&A' },
+  { href: '/studio/announcements', label: 'Announcements' },
+  { href: '/studio/assignments', label: 'Assignments' },
   { href: '/studio/earnings', label: 'Earnings' },
 ]
 

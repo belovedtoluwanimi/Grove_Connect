@@ -4,18 +4,20 @@ import Link from 'next/link'
 import { useEffect, useRef } from 'react'
 import { motion, useMotionValue, useScroll, useSpring, useTransform } from 'motion/react'
 import { useLiteDevice, useLowMotion } from '@/components/motion/perf'
-import { ArrowRight, Award, BadgeCheck, Banknote, ChevronDown, Play } from 'lucide-react'
-import { KineticText, Magnetic, RotatingWords } from '@/components/motion/primitives'
+import { Award, BadgeCheck, ChevronDown, Infinity as InfinityIcon, Play } from 'lucide-react'
+import { KineticText, RotatingWords } from '@/components/motion/primitives'
 import { Aurora, Sparkle } from '@/components/motion/decor'
+import { SearchBox } from '@/components/site/search-box'
 
 // Original 12s seamless loop rendered for Grove: a growing, glowing network of branches with creator
 // tools blooming at the tips. ~1 MB, no audio, darker on the left so the headline stays legible.
 const VIDEO = '/media/hero.mp4'
 const POSTER = '/media/hero-poster.jpg'
 
-const SKILLS = ['video editing', 'UI design', 'web development', 'motion graphics', 'content strategy', 'photography'] as const
+const SKILLS = ['web development', 'UI design', 'video editing', 'digital marketing', 'photography', 'music production'] as const
+const POPULAR = ['Web development', 'UI design', 'Video editing', 'Marketing', 'Photography'] as const
 
-export function Hero({ tutorShare }: { tutorShare: number }) {
+export function Hero() {
   const ref = useRef<HTMLElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const reduce = useLowMotion()
@@ -69,10 +71,10 @@ export function Hero({ tutorShare }: { tutorShare: number }) {
           <motion.div initial={{ opacity: 0, scale: 0.8, y: 30 }} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ delay: 1.1, duration: 1, ease: [0.16, 1, 0.3, 1] }}>
             <div className="glass animate-float rounded-2xl p-4 shadow-2xl shadow-grove-900/50 [--float-rotate:-3deg]">
               <div className="flex items-center gap-3">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-grove-400 text-ink"><Banknote className="size-5" /></span>
+                <span className="flex size-10 items-center justify-center rounded-xl bg-grove-400 text-ink"><InfinityIcon className="size-5" /></span>
                 <div>
-                  <p className="text-sm font-semibold">Payout sent</p>
-                  <p className="text-xs text-paper/60">Naira, straight to your bank</p>
+                  <p className="text-sm font-semibold">Lifetime access</p>
+                  <p className="text-xs text-paper/60">Learn at your own pace</p>
                 </div>
               </div>
             </div>
@@ -124,11 +126,11 @@ export function Hero({ tutorShare }: { tutorShare: number }) {
             <span className="absolute inset-0 animate-pulse-ring rounded-full bg-grove-400" />
             <span className="relative size-2.5 rounded-full bg-grove-400" />
           </span>
-          Made in Kwara, Nigeria · Learn, create &amp; teach
+          Free previews · Lifetime access · Certificates
         </motion.p>
 
         <h1 className="display mt-7 max-w-[13ch] text-[clamp(3.4rem,11vw,9.5rem)] leading-[0.88] tracking-[-0.045em] drop-shadow-[0_8px_40px_rgba(0,0,0,0.45)]">
-          <KineticText text="Grow what *you make.*" delay={0.25} stagger={0.09} />
+          <KineticText text="Learn skills *that pay.*" delay={0.25} stagger={0.09} />
         </h1>
 
         <motion.p
@@ -138,38 +140,26 @@ export function Hero({ tutorShare }: { tutorShare: number }) {
           transition={{ duration: 0.9, delay: 0.8 }}
         >
           Learn <RotatingWords words={SKILLS} /> <br className="hidden sm:block" />
-          from people who do the work — and keep {tutorShare}% when you teach.
+          with practical courses taught by people who do the work.
         </motion.p>
 
-        <motion.div
-          className="mt-10 flex flex-col gap-4 sm:flex-row sm:items-center"
-          initial={reduce ? false : { opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.9, delay: 1 }}
-        >
-          <Magnetic>
-            <Link
-              href="/courses"
-              className="border-glow group relative inline-flex h-14 items-center gap-3 overflow-hidden rounded-full bg-grove-400 px-8 text-base font-semibold text-ink shadow-[0_10px_40px_-8px_rgba(60,196,137,0.8)] transition-transform hover:scale-[1.03]"
-            >
-              <span aria-hidden className="absolute inset-y-0 left-0 w-1/3 animate-shine bg-gradient-to-r from-transparent via-white/60 to-transparent" />
-              <span className="relative">Explore the Academy</span>
-              <span className="relative flex size-8 items-center justify-center rounded-full bg-ink text-grove-300 transition-transform duration-300 group-hover:translate-x-1 group-hover:-rotate-45">
-                <ArrowRight className="size-4" aria-hidden />
-              </span>
-            </Link>
-          </Magnetic>
-          <Magnetic>
-            <Link href="/teach" className="glass inline-flex h-14 items-center gap-2 rounded-full px-8 text-base font-semibold text-paper transition-colors hover:bg-white/15">
-              Teach on Grove
-            </Link>
-          </Magnetic>
+        <motion.div initial={reduce ? false : { opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, delay: 1 }} className="mt-10 max-w-2xl">
+          <SearchBox variant="hero" placeholder="What do you want to learn?" />
+          <div className="mt-5 flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-paper/60">Popular:</span>
+            {POPULAR.map((t) => (
+              <Link key={t} href={`/courses?q=${encodeURIComponent(t)}`} className="rounded-full border border-white/15 px-3 py-1 text-paper/85 transition-colors hover:border-grove-300 hover:text-paper">
+                {t}
+              </Link>
+            ))}
+            <Link href="/courses?price=free" className="rounded-full bg-sun-400 px-3 py-1 font-semibold text-ink">Free courses</Link>
+          </div>
         </motion.div>
       </motion.div>
 
       <motion.a
-        href="#ecosystem"
-        aria-label="Scroll to learn more"
+        href="#categories"
+        aria-label="Scroll to browse categories"
         className="absolute bottom-6 left-1/2 z-10 hidden -translate-x-1/2 flex-col items-center gap-2 text-paper/60 hover:text-paper md:flex"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}

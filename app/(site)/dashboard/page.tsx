@@ -1,9 +1,10 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Gift, Heart, Sparkles } from 'lucide-react'
 import { requireUser } from '@/lib/auth/session'
 import { getStudentOverview } from '@/lib/services/learning'
-import { listOrdersForUser, recheckPendingOrders } from '@/lib/services/orders'
+import { listGiftsSent, listOrdersForUser, recheckPendingOrders } from '@/lib/services/orders'
+import { getActivePlan } from '@/lib/services/subscriptions'
 import { formatMoney } from '@/lib/money'
 import { PageHeader } from '@/components/app/page-header'
 import { ButtonLink } from '@/components/ui/button'
@@ -18,7 +19,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const params = await searchParams
   // Backup for missed payment confirmations: unlock anything Paystack has since confirmed.
   await recheckPendingOrders(user.id).catch(() => [])
-  const [{ enrolled, certificates, streak, lecturesCompleted }, orders] = await Promise.all([getStudentOverview(user.id), listOrdersForUser(user.id)])
+  const [{ enrolled, certificates, streak, lecturesCompleted }, orders, plan, giftsSent] = await Promise.all([getStudentOverview(user.id), listOrdersForUser(user.id), getActivePlan(user.id), listGiftsSent(user.id)])
   const inProgress = enrolled.filter((c) => !c.completedAt)
   const completed = enrolled.filter((c) => c.completedAt)
   const resume = inProgress[0]
@@ -37,6 +38,22 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         {params.reset && <Notice tone="success">Your password was changed and you’re signed in.</Notice>}
         {params.enrolled && <Notice tone="success">You’re enrolled. Start whenever you’re ready.</Notice>}
       </div>
+
+      <nav aria-label="Shortcuts" className="mt-8 grid gap-3 sm:grid-cols-3">
+        <Link href="/wishlist" className="flex items-center gap-3 border hairline bg-coal px-4 py-3 text-sm hover:border-white/25">
+          <Heart aria-hidden className="size-4 text-flame-400" /> <span className="flex-1">Wishlist</span> <ArrowRight aria-hidden className="size-4 text-mute" />
+        </Link>
+        <Link href="/plus" className="flex items-center gap-3 border hairline bg-coal px-4 py-3 text-sm hover:border-white/25">
+          <Sparkles aria-hidden className="size-4 text-grove-300" />
+          <span className="flex-1">{plan ? `Grove Plus · until ${plan.currentPeriodEnd.toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}` : 'Get Grove Plus'}</span>
+          <ArrowRight aria-hidden className="size-4 text-mute" />
+        </Link>
+        <Link href={plan ? '/courses?plus=1' : '/courses'} className="flex items-center gap-3 border hairline bg-coal px-4 py-3 text-sm hover:border-white/25">
+          <Gift aria-hidden className="size-4 text-sun-400" />
+          <span className="flex-1">{plan ? 'Browse Plus courses' : giftsSent.length ? `${giftsSent.length} gift${giftsSent.length === 1 ? '' : 's'} sent · ${giftsSent.filter((g) => g.redeemedAt).length} redeemed` : 'Gift a course'}</span>
+          <ArrowRight aria-hidden className="size-4 text-mute" />
+        </Link>
+      </nav>
 
       {enrolled.length === 0 ? (
         <EmptyState className="mt-12" title="You haven’t started a course yet" action={<ButtonLink href="/courses">Find your first course</ButtonLink>}>

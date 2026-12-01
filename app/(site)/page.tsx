@@ -1,82 +1,66 @@
-import Image from 'next/image'
 import Link from 'next/link'
-import { ArrowRight, ArrowUpRight, BookOpen, Mic2, Sparkles, Users, Youtube, type LucideIcon } from 'lucide-react'
-import { listPublishedCourses, type CourseCard } from '@/lib/services/courses'
+import { ArrowRight, Briefcase, Camera, Clapperboard, Code, GraduationCap, Music, PenTool, Quote, Sparkles, Sprout, TrendingUp, type LucideIcon } from 'lucide-react'
+import { CATEGORIES, listCategoriesWithCounts, listFeaturedReviews, listPublishedCourses, type CatalogQuery, type CourseCard } from '@/lib/services/courses'
 import { env } from '@/lib/env'
 import { SITE } from '@/lib/site'
-import { TEAM } from '@/lib/team'
+import { LEARNER_FAQ } from '@/lib/faq'
 import { CourseGrid } from '@/components/course/course-card'
 import { Hero } from '@/components/home/hero'
-import { PhotoFan, ScrollStory } from '@/components/home/story'
 import { ShareRing, StackedSteps } from '@/components/home/steps'
-import { Intro } from '@/components/motion/intro'
-import { LoopVideo } from '@/components/motion/loop-video'
 import { Aurora, Marquee, Sparkle } from '@/components/motion/decor'
-import { KineticText, Magnetic, Parallax, Reveal, Stagger, TiltCard } from '@/components/motion/primitives'
+import { KineticText, Magnetic, Reveal, Stagger } from '@/components/motion/primitives'
+import { Stars } from '@/components/ui/misc'
 
 export const revalidate = 300
 
-// Original 12s loop of a Grove+ edit suite (timeline, preview monitor, REC light). ~0.65 MB, no audio.
-const PROMO_LOOP = '/media/studio.mp4'
-const PROMO_POSTER = '/media/studio-poster.jpg'
+const CATEGORY_ICONS: Record<(typeof CATEGORIES)[number], { icon: LucideIcon; tone: string }> = {
+  Development: { icon: Code, tone: 'bg-grove-400 text-ink' },
+  Design: { icon: PenTool, tone: 'bg-violet-400 text-ink' },
+  'Video & Film': { icon: Clapperboard, tone: 'bg-flame-400 text-white' },
+  'Content Creation': { icon: Sparkles, tone: 'bg-sun-400 text-ink' },
+  'Music & Audio': { icon: Music, tone: 'bg-sky-400 text-ink' },
+  Photography: { icon: Camera, tone: 'bg-ember-400 text-ink' },
+  Marketing: { icon: TrendingUp, tone: 'bg-grove-300 text-ink' },
+  Business: { icon: Briefcase, tone: 'bg-sun-300 text-ink' },
+  'Personal Development': { icon: Sprout, tone: 'bg-violet-500 text-white' },
+  'Teaching & Academics': { icon: GraduationCap, tone: 'bg-grove-100 text-ink' },
+}
 
-type Branch = { name: string; line: string; body: string; href: string; cta: string; icon: LucideIcon; external?: boolean; tone: { glow: string; accent: string; chip: string; bg: string } }
+const SKILL_RIBBON = ['Web development', 'UI design', 'Video editing', 'Digital marketing', 'Photography', 'Music production', 'Branding', 'Content strategy', 'Motion graphics', 'Freelancing']
 
-const BRANCHES: Branch[] = [
-  {
-    name: 'Grove Academy',
-    line: 'Practical courses',
-    body: 'Video, design, code, content and the business of creating — structured courses from working creators, every one reviewed by our team before it goes live.',
-    href: '/courses',
-    cta: 'Browse courses',
-    icon: BookOpen,
-    tone: { glow: 'rgba(60,196,137,0.35)', accent: 'text-grove-300', chip: 'bg-grove-400 text-ink', bg: 'from-grove-500/25' },
-  },
-  {
-    name: 'Grove+',
-    line: 'Free lessons on YouTube',
-    body: 'Where Grove began. Tutorials, behind-the-scenes and conversations, free for anyone with a connection.',
-    href: SITE.social.youtube,
-    cta: 'Watch on YouTube',
-    icon: Youtube,
-    external: true,
-    tone: { glow: 'rgba(255,77,141,0.35)', accent: 'text-flame-400', chip: 'bg-flame-500 text-white', bg: 'from-flame-500/25' },
-  },
-  {
-    name: 'Teach on Grove',
-    line: 'Earn from what you know',
-    body: 'Build a course in the tutor studio, get feedback from our reviewers, and earn on every sale — paid out in naira to your bank.',
-    href: '/teach',
-    cta: 'Start teaching',
-    icon: Mic2,
-    tone: { glow: 'rgba(255,190,46,0.35)', accent: 'text-sun-400', chip: 'bg-sun-400 text-ink', bg: 'from-sun-400/25' },
-  },
-  {
-    name: 'Community',
-    line: 'Grow with peers',
-    body: 'A place to share work, find collaborators and get honest feedback — plus mentorship from people a few steps ahead of you.',
-    href: '/community',
-    cta: 'Join the community',
-    icon: Users,
-    tone: { glow: 'rgba(155,123,255,0.38)', accent: 'text-violet-400', chip: 'bg-violet-400 text-ink', bg: 'from-violet-500/25' },
-  },
+const SHELVES: { title: string; eyebrow: string; query: CatalogQuery; href: string }[] = [
+  { eyebrow: 'Most popular', title: 'What learners are *taking right now.*', query: { sort: 'popular' }, href: '/courses?sort=popular' },
+  { eyebrow: 'Top rated', title: 'Courses learners *rate highest.*', query: { sort: 'rating' }, href: '/courses?sort=rating' },
+  { eyebrow: 'New & noteworthy', title: 'Fresh from *our instructors.*', query: { sort: 'newest' }, href: '/courses?sort=newest' },
+  { eyebrow: 'Free to start', title: 'Start learning *for free.*', query: { price: 'free', sort: 'popular' }, href: '/courses?price=free' },
 ]
 
-const RHYTHM = ['Learn', 'Create', 'Teach', 'Earn', 'Repeat']
-const SKILL_RIBBON = ['Video editing', 'UI design', 'Web development', 'Motion graphics', 'Photography', 'Podcasting', 'Branding', 'Content strategy', 'Filmmaking', 'Music production']
-
-async function featuredCourses(): Promise<CourseCard[]> {
+async function safe<T>(label: string, fn: () => Promise<T>, fallback: T): Promise<T> {
   try {
-    return await listPublishedCourses({ sort: 'popular' }, 6)
+    return await fn()
   } catch (error) {
-    console.error('Homepage courses unavailable', error)
-    return []
+    console.error(`Homepage: ${label} unavailable`, error)
+    return fallback
   }
 }
 
 export default async function HomePage() {
-  const courses = await featuredCourses()
+  const [shelves, categoryCounts, reviews] = await Promise.all([
+    Promise.all(SHELVES.map((s) => safe<CourseCard[]>(s.eyebrow, () => listPublishedCourses(s.query, 6), []))),
+    safe('categories', () => listCategoriesWithCounts(), []),
+    safe('reviews', () => listFeaturedReviews(6), []),
+  ])
+  const counts = new Map(categoryCounts.map((c) => [c.category, c.count]))
+  const totalCourses = categoryCounts.reduce((n, c) => n + c.count, 0)
   const tutorShare = 100 - env.platformFeeBps / 100
+
+  // Show each course on at most one shelf so the page doesn't repeat itself.
+  const seen = new Set<string>()
+  const filledShelves = SHELVES.map((shelf, i) => {
+    const unique = shelves[i].filter((c) => !seen.has(c.id))
+    unique.forEach((c) => seen.add(c.id))
+    return { ...shelf, courses: unique.slice(0, 3) }
+  }).filter((s) => s.courses.length > 0)
 
   return (
     <>
@@ -86,23 +70,20 @@ export default async function HomePage() {
         dangerouslySetInnerHTML={{
           __html: JSON.stringify({
             '@context': 'https://schema.org',
-            '@type': 'EducationalOrganization',
+            '@type': 'WebSite',
             name: SITE.name,
             url: SITE.url,
             description: SITE.description,
-            foundingDate: SITE.founded,
-            address: { '@type': 'PostalAddress', addressLocality: 'Oko Erin', addressRegion: 'Kwara State', addressCountry: 'NG' },
-            sameAs: Object.values(SITE.social),
+            potentialAction: { '@type': 'SearchAction', target: `${SITE.url}/courses?q={search_term_string}`, 'query-input': 'required name=search_term_string' },
           }),
         }}
       />
-      <Intro />
 
-      <Hero tutorShare={tutorShare} />
+      <Hero />
 
-      {/* Crossing skill ribbons */}
-      <section aria-label="Skills you can learn on Grove" className="relative z-10 -mt-6 overflow-hidden py-14">
-        <div className="-rotate-[3deg] scale-105 bg-grove-400 py-4 text-ink shadow-[0_20px_60px_-20px_rgba(60,196,137,0.7)]">
+      {/* Skill ribbon */}
+      <section aria-label="Skills you can learn" className="relative z-10 -mt-6 overflow-hidden py-10">
+        <div className="-rotate-[2deg] scale-105 bg-grove-400 py-4 text-ink shadow-[0_20px_60px_-20px_rgba(60,196,137,0.7)]">
           <Marquee duration={38}>
             {SKILL_RIBBON.map((s) => (
               <span key={s} className="display flex items-center gap-6 px-6 text-3xl sm:text-5xl">
@@ -112,234 +93,174 @@ export default async function HomePage() {
             ))}
           </Marquee>
         </div>
-        <div className="-mt-4 rotate-[2deg] scale-105 bg-sun-400 py-3 text-ink">
-          <Marquee duration={26} reverse>
-            {[...RHYTHM, ...RHYTHM].map((w, i) => (
-              <span key={i} className="eyebrow flex items-center gap-6 px-6 text-base font-semibold sm:text-lg">
-                {w}
-                <span className="size-2 rounded-full bg-ink" />
-              </span>
-            ))}
-          </Marquee>
-        </div>
       </section>
 
-      {/* Ecosystem bento */}
-      <section id="ecosystem" className="relative py-20 md:py-28">
-        <Aurora palette="full" intensity={0.35} />
-        <div className="container-page relative">
-          <div className="grid gap-6 md:grid-cols-12 md:items-end">
-            <h2 className="display text-display-lg md:col-span-8">
-              <KineticText text="One grove. *Four ways* to grow." onView />
-            </h2>
-            <Reveal className="md:col-span-4" delay={0.2}>
-              <p className="text-lg leading-relaxed text-paper/70">Learn a skill, watch for free, teach what you know, or find your people. Start wherever you are.</p>
-            </Reveal>
-          </div>
-
-          <div className="mt-14 grid gap-5 md:grid-cols-6">
-            {BRANCHES.map((b, i) => (
-              <BranchCard key={b.name} branch={b} feature={i === 0 || i === 3} index={i} />
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Story — warm yellow, like the walls in our first videos */}
-      <section className="relative overflow-hidden bg-sun-400 text-ink">
-        <div aria-hidden className="absolute -left-40 top-20 size-[520px] animate-blob rounded-full bg-ember-400/50 blur-3xl" />
-        <div aria-hidden className="absolute -right-40 bottom-0 size-[480px] animate-blob rounded-full bg-grove-400/40 blur-3xl [animation-delay:-8s]" />
-        <div className="container-page relative grid gap-16 py-24 md:grid-cols-12 md:items-center md:py-36">
-          <div className="md:col-span-7">
-            <p className="eyebrow inline-flex items-center gap-2 rounded-full bg-ink px-3 py-1.5 text-sun-300">
-              <Sparkles className="size-3.5" aria-hidden /> Why Grove exists
-            </p>
-            <div className="mt-8">
-              <ScrollStory />
+      {/* Categories */}
+      <section id="categories" className="relative scroll-mt-20 py-16 md:py-24">
+        <div className="container-page">
+          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+            <div>
+              <p className="eyebrow text-grove-300">Browse by category</p>
+              <h2 className="display mt-5 max-w-3xl text-display-lg">
+                <KineticText text="Find your *next skill.*" onView />
+              </h2>
             </div>
+            <Link href="/courses" className="group inline-flex items-center gap-2 font-semibold text-grove-300">
+              {totalCourses > 0 ? `All ${totalCourses} courses` : 'All courses'} <ArrowRight aria-hidden className="size-4 transition-transform group-hover:translate-x-1" />
+            </Link>
           </div>
-          <div className="md:col-span-5">
-            <PhotoFan people={TEAM} />
-          </div>
-        </div>
-        <div className="border-t border-ink/15">
-          <Stagger className="container-page grid gap-px sm:grid-cols-3" gap={0.1}>
-            {[
-              ['Who it’s for', 'Young creators, designers, developers and anyone building a career in the digital economy.'],
-              ['What you get', 'Practical skills from people who do the work — not theory you can’t use.'],
-              ['Built for here', 'Prices in naira, local payments, and lessons you can save for when data is scarce.'],
-            ].map(([t, d]) => (
-              <div key={t} className="py-10 sm:pr-8">
-                <p className="eyebrow text-ink/60">{t}</p>
-                <p className="display mt-3 text-2xl leading-snug">{d}</p>
-              </div>
-            ))}
+          <Stagger as="ul" className="mt-12 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" gap={0.05}>
+            {CATEGORIES.map((c) => {
+              const { icon: Icon, tone } = CATEGORY_ICONS[c]
+              const n = counts.get(c) ?? 0
+              return (
+                <Link
+                  key={c}
+                  href={`/courses?category=${encodeURIComponent(c)}`}
+                  className="group flex h-full flex-col gap-6 rounded-3xl border border-white/10 bg-coal-2/70 p-5 transition-all duration-300 hover:-translate-y-1 hover:border-white/25 hover:bg-coal-2"
+                >
+                  <span className={`flex size-12 items-center justify-center rounded-2xl transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110 ${tone}`}>
+                    <Icon aria-hidden className="size-6" />
+                  </span>
+                  <span>
+                    <span className="block font-semibold leading-tight">{c}</span>
+                    <span className="mt-1 block text-sm text-mute">{n > 0 ? `${n} course${n === 1 ? '' : 's'}` : 'Coming soon'}</span>
+                  </span>
+                </Link>
+              )
+            })}
           </Stagger>
         </div>
       </section>
 
-      {/* Courses */}
-      <section className="relative overflow-hidden py-24 md:py-32">
-        <div aria-hidden className="absolute inset-x-0 top-0 h-[600px] bg-[radial-gradient(ellipse_at_top,rgba(60,196,137,0.18),transparent_60%)]" />
-        <div className="container-page relative">
-          <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-            <div>
-              <p className="eyebrow text-grove-300">Grove Academy</p>
-              <h2 className="display mt-5 max-w-3xl text-display-lg">
-                <KineticText text="Learn from people who *do the work.*" onView />
-              </h2>
-            </div>
-            <Reveal delay={0.2}>
-              <p className="max-w-sm text-lg text-paper/70">Every course is reviewed by Grove before it’s published. Preview lessons free, then learn at your own pace.</p>
-            </Reveal>
-          </div>
-          {courses.length > 0 ? (
-            <>
-              <CourseGrid courses={courses} className="mt-14" />
-              <div className="mt-14 flex justify-center">
-                <Magnetic>
-                  <Link href="/courses" className="glass group inline-flex h-13 items-center gap-3 rounded-full px-7 font-semibold transition-colors hover:bg-white/15">
-                    See all courses <ArrowRight aria-hidden className="size-4 transition-transform group-hover:translate-x-1" />
-                  </Link>
-                </Magnetic>
+      {/* Course shelves */}
+      {filledShelves.length > 0 ? (
+        filledShelves.map((shelf, i) => (
+          <section key={shelf.eyebrow} className={`relative overflow-hidden py-16 md:py-20 ${i % 2 === 0 ? '' : 'bg-coal'}`}>
+            {i === 0 && <div aria-hidden className="absolute inset-x-0 top-0 h-[500px] bg-[radial-gradient(ellipse_at_top,rgba(60,196,137,0.16),transparent_60%)]" />}
+            <div className="container-page relative">
+              <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+                <div>
+                  <p className="eyebrow text-grove-300">{shelf.eyebrow}</p>
+                  <h2 className="display mt-4 max-w-3xl text-display-md">
+                    <KineticText text={shelf.title} onView />
+                  </h2>
+                </div>
+                <Link href={shelf.href} className="group inline-flex items-center gap-2 font-semibold text-paper/80 hover:text-paper">
+                  See all <ArrowRight aria-hidden className="size-4 transition-transform group-hover:translate-x-1" />
+                </Link>
               </div>
-            </>
-          ) : (
-            <Reveal className="mt-14">
+              <CourseGrid courses={shelf.courses} className="mt-10" />
+            </div>
+          </section>
+        ))
+      ) : (
+        <section className="py-16 md:py-20">
+          <div className="container-page">
+            <Reveal>
               <div className="border-glow relative overflow-hidden rounded-[2rem] bg-coal-2 p-8 md:p-14">
                 <Aurora palette="grove" intensity={0.6} />
                 <div className="relative grid gap-8 md:grid-cols-12 md:items-center">
-                  <p className="display text-3xl leading-tight md:col-span-8 md:text-4xl">Our first courses are in review. Got something to teach? Be one of the first tutors on Grove.</p>
+                  <p className="display text-3xl leading-tight md:col-span-8 md:text-4xl">New courses are being reviewed and will be live soon. Create a free account to get notified.</p>
                   <div className="md:col-span-4 md:text-right">
-                    <Magnetic>
-                      <Link href="/teach" className="inline-flex h-14 items-center gap-2 rounded-full bg-grove-400 px-8 font-semibold text-ink">
-                        Teach on Grove <ArrowRight aria-hidden className="size-4" />
-                      </Link>
-                    </Magnetic>
+                    <Link href="/signup" className="inline-flex h-14 items-center gap-2 rounded-full bg-grove-400 px-8 font-semibold text-ink">
+                      Join free <ArrowRight aria-hidden className="size-4" />
+                    </Link>
                   </div>
                 </div>
               </div>
             </Reveal>
-          )}
-        </div>
-      </section>
+          </div>
+        </section>
+      )}
 
-      {/* How it works — stacking cards */}
-      <section className="relative bg-coal pb-24 pt-24 md:pt-32">
+      {/* Why learn here */}
+      <section className="relative pb-24 pt-24 md:pt-32">
         <div className="container-page">
-          <p className="eyebrow text-sun-400">How learning on Grove works</p>
+          <p className="eyebrow text-sun-400">Why learn with us</p>
           <h2 className="display mt-5 max-w-4xl text-display-lg">
-            <KineticText text="Built around how people *actually learn* here." onView />
+            <KineticText text="Everything you need to *actually finish.*" onView />
           </h2>
           <StackedSteps />
         </div>
       </section>
 
-      {/* Teach */}
-      <section className="relative overflow-hidden py-24 md:py-36">
-        <Aurora palette="grove" intensity={0.7} />
-        <div className="container-page relative grid gap-16 md:grid-cols-12 md:items-center">
-          <div className="md:col-span-7">
-            <p className="eyebrow text-grove-300">Teach on Grove</p>
-            <h2 className="display mt-6 text-display-lg">
-              <KineticText text="Know something *worth teaching?*" onView />
+      {/* Learner reviews */}
+      {reviews.length > 0 && (
+        <section className="relative overflow-hidden bg-sun-400 py-24 text-ink md:py-32">
+          <div aria-hidden className="absolute -right-40 -top-20 size-[480px] animate-blob rounded-full bg-ember-400/50 blur-3xl" />
+          <div className="container-page relative">
+            <p className="eyebrow">From our learners</p>
+            <h2 className="display mt-5 max-w-3xl text-display-lg">
+              <KineticText text="Real reviews from *real learners.*" onView />
             </h2>
-            <Reveal delay={0.15}>
-              <p className="mt-6 max-w-xl text-lg leading-relaxed text-paper/80 md:text-xl">
-                Plan, record and publish your course in the Grove tutor studio. Our reviewers help you get it right, and you keep {tutorShare}% of every sale — paid in naira, to any
-                Nigerian bank.
-              </p>
-            </Reveal>
-            <Reveal delay={0.25}>
-              <ul className="mt-10 flex flex-wrap gap-3">
-                {['Tutor studio', 'Human review', 'Naira payouts', 'Your audience'].map((t, i) => (
-                  <li key={t} className={`rounded-full px-4 py-2 text-sm font-semibold ${['bg-grove-400 text-ink', 'bg-sun-400 text-ink', 'bg-flame-400 text-white', 'bg-violet-400 text-ink'][i]}`}>
-                    {t}
-                  </li>
-                ))}
-              </ul>
-            </Reveal>
-            <Reveal delay={0.35}>
-              <div className="mt-10">
-                <Magnetic>
-                  <Link href="/teach" className="border-glow group inline-flex h-14 items-center gap-3 rounded-full bg-paper px-8 font-semibold text-ink">
-                    How teaching works
-                    <ArrowRight aria-hidden className="size-4 transition-transform group-hover:translate-x-1" />
-                  </Link>
-                </Magnetic>
-              </div>
-            </Reveal>
+            <Stagger as="ul" className="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-3" gap={0.08}>
+              {reviews.map((r) => (
+                <figure key={r.id} className="flex h-full flex-col rounded-3xl bg-ink p-7 text-paper">
+                  <Quote aria-hidden className="size-7 text-sun-400" />
+                  <blockquote className="mt-4 line-clamp-6 flex-1 leading-relaxed text-paper/85">{r.comment}</blockquote>
+                  <figcaption className="mt-6 border-t hairline pt-5">
+                    <Stars rating={r.rating} />
+                    <p className="mt-2 font-semibold">{r.learnerName || 'Verified learner'}</p>
+                    <Link href={`/courses/${r.courseSlug}`} className="text-sm text-mute underline-offset-4 hover:text-paper hover:underline">
+                      {r.courseTitle}
+                    </Link>
+                  </figcaption>
+                </figure>
+              ))}
+            </Stagger>
           </div>
-          <div className="relative md:col-span-5">
-            <Parallax offset={40}>
+        </section>
+      )}
+
+      {/* FAQ */}
+      <section className="relative py-24 md:py-32">
+        <div className="container-page grid gap-12 md:grid-cols-12">
+          <div className="md:col-span-5">
+            <p className="eyebrow text-grove-300">Questions</p>
+            <h2 className="display mt-5 text-display-lg">
+              <KineticText text="Before you *enrol.*" onView />
+            </h2>
+            <p className="mt-6 max-w-sm text-lg text-paper/70">
+              Something else? <Link href="/contact" className="text-paper underline underline-offset-4">Visit help &amp; support</Link>.
+            </p>
+          </div>
+          <div className="divide-y divide-white/10 border-y hairline md:col-span-7">
+            {LEARNER_FAQ.map(({ q, a }) => (
+              <details key={q} className="group py-5">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-6 text-lg font-semibold">
+                  {q}
+                  <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full border border-white/15 text-xl transition-transform group-open:rotate-45">+</span>
+                </summary>
+                <p className="mt-3 max-w-2xl leading-relaxed text-paper/70">{a}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Teach — compact */}
+      <section className="relative overflow-hidden border-y hairline bg-coal py-16 md:py-20">
+        <Aurora palette="grove" intensity={0.4} />
+        <div className="container-page relative grid gap-10 md:grid-cols-12 md:items-center">
+          <div className="md:col-span-8">
+            <p className="eyebrow text-grove-300">Become an instructor</p>
+            <h2 className="display mt-4 text-display-md">Teach what you know. Keep {tutorShare}% of every sale.</h2>
+            <p className="mt-4 max-w-xl text-paper/70">Build your course in the instructor studio, get it reviewed for quality, and get paid in naira to your bank.</p>
+            <Link href="/teach" className="group mt-8 inline-flex h-12 items-center gap-2 rounded-full bg-paper px-6 font-semibold text-ink">
+              Start teaching <ArrowRight aria-hidden className="size-4 transition-transform group-hover:translate-x-1" />
+            </Link>
+          </div>
+          <div className="hidden md:col-span-4 md:block">
+            <div className="mx-auto max-w-[220px]">
               <ShareRing share={tutorShare} />
-            </Parallax>
-            <span aria-hidden className="display absolute -left-2 top-4 animate-float text-6xl text-sun-400 [--float-rotate:-12deg]">₦</span>
-            <span aria-hidden className="display absolute bottom-6 right-0 animate-float text-5xl text-grove-300 [--float-rotate:10deg] [animation-delay:-3s]">₦</span>
-            <span aria-hidden className="display absolute right-10 top-0 animate-float text-3xl text-flame-400 [--float-rotate:6deg] [animation-delay:-1.5s]">₦</span>
+            </div>
           </div>
         </div>
-      </section>
-
-      {/* Grove+ — the channel where it began */}
-      <section className="relative py-10 md:py-16">
-        <div className="container-page">
-          <Reveal>
-            <a href={SITE.social.youtube} target="_blank" rel="noopener noreferrer" className="group relative block overflow-hidden rounded-[2rem] bg-black">
-              <LoopVideo src={PROMO_LOOP} poster={PROMO_POSTER} className="aspect-[16/10] w-full object-cover opacity-80 transition duration-700 group-hover:scale-105 group-hover:opacity-90 sm:aspect-[21/9]" />
-              <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
-              <div aria-hidden className="absolute inset-0 bg-[linear-gradient(120deg,rgba(240,36,107,0.3),transparent_55%)]" />
-              <div className="absolute inset-0 flex flex-col justify-end p-6 sm:p-12">
-                <span className="flex items-center gap-2 text-sm font-semibold text-white">
-                  <span className="flex size-7 items-center justify-center rounded-full bg-flame-500"><Youtube className="size-4" aria-hidden /></span> Grove+ on YouTube
-                </span>
-                <p className="display mt-4 max-w-2xl text-3xl leading-tight text-white sm:text-6xl">Where it all started. Free lessons, every week.</p>
-                <span className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-white">
-                  Watch now <ArrowUpRight className="size-4 transition-transform group-hover:-translate-y-1 group-hover:translate-x-1" aria-hidden />
-                </span>
-              </div>
-              <span aria-hidden className="absolute right-6 top-6 flex size-20 items-center justify-center rounded-full bg-white/90 text-flame-500 shadow-2xl transition-transform duration-500 group-hover:scale-110 sm:right-12 sm:top-12 sm:size-28">
-                <span className="absolute inset-0 animate-pulse-ring rounded-full border-2 border-white/70" />
-                <svg viewBox="0 0 24 24" className="relative ml-1 size-8 fill-current sm:size-10"><path d="M8 5v14l11-7z" /></svg>
-              </span>
-            </a>
-          </Reveal>
-        </div>
-      </section>
-
-      {/* People */}
-      <section className="relative overflow-hidden py-24 md:py-32">
-        <div className="container-page">
-          <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-            <h2 className="display max-w-3xl text-display-lg">
-              <KineticText text="Made in Kwara, by *people who create.*" onView />
-            </h2>
-            <Reveal delay={0.2}>
-              <Link href="/about" className="group inline-flex items-center gap-2 text-lg font-semibold text-grove-300">
-                Read our story <ArrowRight aria-hidden className="size-5 transition-transform group-hover:translate-x-1" />
-              </Link>
-            </Reveal>
-          </div>
-        </div>
-        <div aria-hidden className="display pointer-events-none mt-10 select-none whitespace-nowrap text-center text-[12.5vw] leading-none tracking-[-0.04em] text-outline">GROVE CONNECT</div>
-        <Marquee duration={45} className="-mt-[5vw]">
-          {TEAM.map((p, i) => (
-            <figure key={p.name} className="group mx-3 w-56 shrink-0 sm:w-64">
-              <div className={`relative aspect-[3/4] overflow-hidden rounded-3xl ring-4 ring-transparent transition-all duration-500 group-hover:-translate-y-3 group-hover:rotate-[-2deg] ${['group-hover:ring-grove-400', 'group-hover:ring-sun-400', 'group-hover:ring-flame-400', 'group-hover:ring-violet-400', 'group-hover:ring-sky-400'][i % 5]}`}>
-                <Image src={p.image} alt={p.name} fill sizes="256px" className="object-cover transition-transform duration-700 group-hover:scale-110" />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-transparent" />
-                <figcaption className="absolute inset-x-4 bottom-4">
-                  <p className="font-semibold leading-tight text-white">{p.name}</p>
-                  <p className="text-sm text-white/70">{p.role}</p>
-                </figcaption>
-              </div>
-            </figure>
-          ))}
-        </Marquee>
       </section>
 
       {/* Close */}
-      <section className="grain relative isolate overflow-hidden py-32 text-center md:py-44">
+      <section className="grain relative isolate overflow-hidden py-28 text-center md:py-40">
         <Aurora palette="full" intensity={1.2} className="-z-10" />
         <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_center,transparent,var(--color-ink)_75%)]" />
         <div className="container-page relative z-10">
@@ -353,14 +274,14 @@ export default async function HomePage() {
           <Reveal delay={0.45}>
             <div className="mt-12 flex flex-col items-center justify-center gap-4 sm:flex-row">
               <Magnetic>
-                <Link href="/signup" className="border-glow group relative inline-flex h-16 items-center gap-3 overflow-hidden rounded-full bg-paper px-10 text-lg font-semibold text-ink shadow-[0_20px_60px_-10px_rgba(255,190,46,0.6)]">
+                <Link href="/courses" className="border-glow group relative inline-flex h-16 items-center gap-3 overflow-hidden rounded-full bg-paper px-10 text-lg font-semibold text-ink shadow-[0_20px_60px_-10px_rgba(255,190,46,0.6)]">
                   <span aria-hidden className="absolute inset-y-0 left-0 w-1/3 animate-shine bg-gradient-to-r from-transparent via-grove-300/60 to-transparent" />
-                  <span className="relative">Join Grove — it’s free</span>
+                  <span className="relative">Browse courses</span>
                 </Link>
               </Magnetic>
               <Magnetic>
-                <Link href="/courses" className="glass inline-flex h-16 items-center rounded-full px-10 text-lg font-semibold hover:bg-white/15">
-                  Browse the Academy
+                <Link href="/signup" className="glass inline-flex h-16 items-center rounded-full px-10 text-lg font-semibold hover:bg-white/15">
+                  Join free
                 </Link>
               </Magnetic>
             </div>
@@ -368,49 +289,5 @@ export default async function HomePage() {
         </div>
       </section>
     </>
-  )
-}
-
-function BranchCard({ branch, feature, index }: { branch: Branch; feature: boolean; index: number }) {
-  const Icon = branch.icon
-  const inner = (
-    <>
-      <div aria-hidden className={`absolute inset-0 bg-gradient-to-br ${branch.tone.bg} via-transparent to-transparent opacity-60 transition-opacity duration-500 group-hover:opacity-100`} />
-      {index === 1 && (
-        <LoopVideo hoverOnly src={PROMO_LOOP} poster={PROMO_POSTER} aria-hidden className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-700 group-hover:opacity-35" />
-      )}
-      <div className="relative z-10 flex h-full flex-col">
-        <div className="flex items-start justify-between">
-          <span className={`flex size-14 items-center justify-center rounded-2xl shadow-lg transition-transform duration-500 group-hover:-rotate-6 group-hover:scale-110 ${branch.tone.chip}`}>
-            <Icon aria-hidden className="size-7" />
-          </span>
-          <span className="flex size-11 items-center justify-center rounded-full border border-white/15 transition-all duration-300 group-hover:rotate-45 group-hover:border-transparent group-hover:bg-white group-hover:text-ink">
-            <ArrowUpRight aria-hidden className="size-5" />
-          </span>
-        </div>
-        <div className="mt-auto pt-16">
-          <p className={`eyebrow ${branch.tone.accent}`}>{branch.line}</p>
-          <h3 className={`display mt-3 ${feature ? 'text-4xl sm:text-5xl' : 'text-3xl sm:text-4xl'}`}>{branch.name}</h3>
-          <p className="mt-4 max-w-md leading-relaxed text-paper/70">{branch.body}</p>
-          <p className="mt-6 text-sm font-semibold">{branch.cta} →</p>
-        </div>
-      </div>
-    </>
-  )
-  const cls = 'group relative block h-full min-h-[340px] overflow-hidden rounded-[2rem] border border-white/10 bg-coal-2/80 p-7 backdrop-blur sm:p-9'
-  return (
-    <Reveal className={feature ? 'md:col-span-4' : 'md:col-span-2'} delay={index * 0.1}>
-      <TiltCard glow={branch.tone.glow} className="h-full rounded-[2rem]">
-        {branch.external ? (
-          <a href={branch.href} target="_blank" rel="noopener noreferrer" className={cls}>
-            {inner}
-          </a>
-        ) : (
-          <Link href={branch.href} className={cls}>
-            {inner}
-          </Link>
-        )}
-      </TiltCard>
-    </Reveal>
   )
 }

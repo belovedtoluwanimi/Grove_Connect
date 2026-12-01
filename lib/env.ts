@@ -50,6 +50,22 @@ export const env = {
   get payoutMinimumAmount() {
     return integer('PAYOUT_MINIMUM_AMOUNT', 100_000, { min: 0, max: 1_000_000_000 })
   },
+  /** Affiliate commission on a referred sale, in basis points of the sale. Paid from Grove's fee, capped at it. */
+  get affiliateCommissionBps() {
+    return integer('AFFILIATE_COMMISSION_BPS', 1000, { min: 0, max: 10000 })
+  },
+  /** Grove Plus prices, in kobo. Team pricing is per seat, per month. */
+  get plusPrices() {
+    return {
+      monthly: integer('PLUS_MONTHLY_PRICE', 500_000, { min: 10_000, max: 1_000_000_000 }),
+      annual: integer('PLUS_ANNUAL_PRICE', 4_800_000, { min: 10_000, max: 1_000_000_000 }),
+      teamSeat: integer('PLUS_TEAM_SEAT_PRICE', 600_000, { min: 10_000, max: 1_000_000_000 }),
+    }
+  },
+  /** Shared secret Vercel Cron sends as a Bearer token to /api/cron/* routes. */
+  get cronSecret() {
+    return optional('CRON_SECRET')
+  },
   get paystackSecretKey() {
     return optional('PAYSTACK_SECRET_KEY')
   },

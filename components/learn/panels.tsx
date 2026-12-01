@@ -9,13 +9,16 @@ import { Notice } from '@/components/ui/notice'
 import { inputClass } from '@/components/ui/field'
 import { cn } from '@/lib/cn'
 import type { PlayerCourse } from './player'
+import { AnnouncementsPanel, QAPanel, type AnnouncementDTO } from './discussions'
 
-type Tab = 'overview' | 'resources' | 'notes' | 'review' | 'ai'
+export type Tab = 'overview' | 'qa' | 'announcements' | 'resources' | 'notes' | 'review' | 'ai'
 
-export function LecturePanels({ course, lecture, instructor, userId, canReview, myReview, aiEnabled }: { course: PlayerCourse; lecture: Lecture; instructor: { name: string; avatarUrl: string | null; bio: string | null }; userId: string; canReview: boolean; myReview: { rating: number; comment: string } | null; aiEnabled: boolean }) {
-  const [tab, setTab] = useState<Tab>('overview')
+export function LecturePanels({ course, lecture, instructor, userId, canReview, myReview, aiEnabled, announcements, initialTab }: { course: PlayerCourse; lecture: Lecture; instructor: { name: string; avatarUrl: string | null; bio: string | null }; userId: string; canReview: boolean; myReview: { rating: number; comment: string } | null; aiEnabled: boolean; announcements: AnnouncementDTO[]; initialTab?: Tab }) {
+  const [tab, setTab] = useState<Tab>(initialTab ?? 'overview')
   const tabs: { id: Tab; label: string }[] = [
     { id: 'overview', label: 'Overview' },
+    { id: 'qa', label: 'Q&A' },
+    { id: 'announcements', label: `Announcements${announcements.length ? ` (${announcements.length})` : ''}` },
     { id: 'resources', label: `Resources${lecture.resources.length ? ` (${lecture.resources.length})` : ''}` },
     { id: 'notes', label: 'Notes' },
     ...(canReview ? [{ id: 'review' as const, label: 'Review' }] : []),
@@ -64,6 +67,8 @@ export function LecturePanels({ course, lecture, instructor, userId, canReview, 
               ))}
             </ul>
           ))}
+        {tab === 'qa' && <QAPanel key={lecture.id} courseId={course.id} lecture={lecture} />}
+        {tab === 'announcements' && <AnnouncementsPanel announcements={announcements} />}
         {tab === 'notes' && <Notes key={lecture.id} storageKey={`grove-note:${userId}:${course.id}:${lecture.id}`} />}
         {tab === 'review' && <ReviewForm courseId={course.id} slug={course.slug} initial={myReview} />}
         {tab === 'ai' && <AiTutor courseId={course.id} lecture={lecture} />}

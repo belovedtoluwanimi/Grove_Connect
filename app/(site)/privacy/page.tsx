@@ -34,7 +34,7 @@ export default function PrivacyPage() {
       <h2>Cookies and storage</h2>
       <p>We use one essential cookie to keep you signed in, plus short-lived cookies during sign-in. Your cart, lesson notes and offline videos are stored in your browser on your device. We don’t use advertising cookies.</p>
       <h2>Contact</h2>
-      <p>Grove Connect, {SITE.location}. Email <a href={`mailto:${SITE.email}`}>{SITE.email}</a>.</p>
+      <p>Email <a href={`mailto:${SITE.email}`}>{SITE.email}</a>.</p>
     </LegalPage>
   )
 }

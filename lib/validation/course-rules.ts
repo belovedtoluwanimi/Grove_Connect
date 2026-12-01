@@ -42,6 +42,7 @@ export function submissionProblems(course: RuleCourse, textOf: (html: string) =>
     const name = l.title?.trim() || 'Untitled lecture'
     if ((l.type === 'video' || l.type === 'video_slide') && !l.videoUrl) problems.push(`Lecture “${name}” needs a video.`)
     if (l.type === 'article' && !textOf(l.content ?? '').trim()) problems.push(`Lecture “${name}” needs article content.`)
+    if (l.type === 'assignment' && !textOf(l.content ?? '').trim()) problems.push(`Assignment “${name}” needs instructions.`)
     if ((l.type === 'quiz' || l.type === 'practice_test') && !l.quizData?.length) problems.push(`Quiz “${name}” needs at least one question.`)
   }
   return problems

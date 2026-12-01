@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '@/lib/db'
-import { auditLogs, kycSubmissions, orderItems, orders, payoutAccounts, payoutRequests, users, type PayoutDetails } from '@/lib/db/schema'
+import { affiliateCommissions, auditLogs, kycSubmissions, orderItems, orders, payoutAccounts, payoutRequests, subscriptionEarnings, users, type PayoutDetails } from '@/lib/db/schema'
 import { env } from '@/lib/env'
 import { ServiceError } from './errors'
 import { notify, notifyAdmins } from './notifications'
@@ -18,6 +18,18 @@ export async function getEarnings(userId: string, executor: Pick<typeof db, 'sel
     .from(orderItems)
     .innerJoin(orders, eq(orders.id, orderItems.orderId))
     .where(and(eq(orderItems.instructorId, userId), eq(orders.status, 'paid')))
+  // Commission from affiliate links (only while the referred order stays paid).
+  const [affiliate] = await executor
+    .select({ amount: sql<number>`coalesce(sum(${affiliateCommissions.amount}), 0)::int` })
+    .from(affiliateCommissions)
+    .innerJoin(orders, eq(orders.id, affiliateCommissions.orderId))
+    .where(and(eq(affiliateCommissions.affiliateId, userId), eq(orders.status, 'paid')))
+  // Monthly share of the Grove Plus pool.
+  const [plus] = await executor
+    .select({ amount: sql<number>`coalesce(sum(${subscriptionEarnings.amount}), 0)::int` })
+    .from(subscriptionEarnings)
+    .where(eq(subscriptionEarnings.instructorId, userId))
+  const net = earned.net + affiliate.amount + plus.amount
   const [payouts] = await executor
     .select({
       reserved: sql<number>`coalesce(sum(${payoutRequests.amount}) filter (where ${payoutRequests.status} in ('pending','processing','paid')), 0)::int`,
@@ -28,11 +40,14 @@ export async function getEarnings(userId: string, executor: Pick<typeof db, 'sel
     .where(eq(payoutRequests.userId, userId))
   return {
     grossSales: earned.gross,
-    netEarnings: earned.net,
+    netEarnings: net,
+    salesEarnings: earned.net,
+    affiliateEarnings: affiliate.amount,
+    plusEarnings: plus.amount,
     salesCount: earned.sales,
     paidOut: payouts.paidOut,
     inFlight: payouts.inFlight,
-    available: earned.net - payouts.reserved,
+    available: net - payouts.reserved,
   }
 }
 
@@ -93,7 +108,8 @@ export async function requestPayout(userId: string, amountMinor: number) {
   if (amountMinor < env.payoutMinimumAmount) throw new ServiceError(`The minimum payout is ₦${(env.payoutMinimumAmount / 100).toLocaleString('en-NG')}.`)
   const request = await db.transaction(async (tx) => {
     const [user] = await tx.select({ role: users.role, kycStatus: users.kycStatus }).from(users).where(eq(users.id, userId)).for('update')
-    if (!user || (user.role !== 'tutor' && user.role !== 'admin')) throw new ServiceError('Only tutors can request payouts.')
+    // Tutors, plus anyone with affiliate earnings, can be paid out (the balance check below guards the rest).
+    if (!user) throw new ServiceError('Sign in again to continue.')
     if (user.kycStatus !== 'verified') throw new ServiceError('Verify your identity before requesting a payout.', 'kyc_required')
     const [account] = await tx.select().from(payoutAccounts).where(eq(payoutAccounts.userId, userId))
     if (!account) throw new ServiceError('Add a payout account first.', 'no_account')
@@ -102,7 +118,7 @@ export async function requestPayout(userId: string, amountMinor: number) {
     const [created] = await tx.insert(payoutRequests).values({ userId, amount: amountMinor, currency: 'NGN', method: account.method, details: account.details }).returning()
     return created
   })
-  await notifyAdmins({ title: 'Payout requested', message: `A tutor requested a payout of ₦${(amountMinor / 100).toLocaleString('en-NG')}.`, link: '/admin/payouts' })
+  await notifyAdmins({ title: 'Payout requested', message: `A user requested a payout of ₦${(amountMinor / 100).toLocaleString('en-NG')}.`, link: '/admin/payouts' })
   return request
 }
 

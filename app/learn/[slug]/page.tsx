@@ -4,12 +4,13 @@ import { requireUser } from '@/lib/auth/session'
 import { getLearningContext } from '@/lib/services/learning'
 import { env } from '@/lib/env'
 import { Player } from '@/components/learn/player'
+import { listAnnouncements } from '@/lib/services/discussions'
 
 export const metadata: Metadata = { title: 'Learning', robots: { index: false } }
 
-export default async function LearnPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ lecture?: string }> }) {
+export default async function LearnPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ lecture?: string; tab?: string }> }) {
   const { slug } = await params
-  const { lecture } = await searchParams
+  const { lecture, tab } = await searchParams
   const user = await requireUser(`/learn/${slug}`)
   const ctx = await getLearningContext(user, slug)
   if (ctx.status === 'not_found') notFound()
@@ -18,6 +19,8 @@ export default async function LearnPage({ params, searchParams }: { params: Prom
     notFound()
   }
   const { course } = ctx
+  const announcements = await listAnnouncements(course.id)
+  const initialTab = tab === 'qa' || tab === 'announcements' ? tab : undefined
   return (
     <Player
       user={{ id: user.id, autoplay: user.preferences.autoplay ?? true, speed: user.preferences.playbackSpeed ?? 1 }}
@@ -40,6 +43,8 @@ export default async function LearnPage({ params, searchParams }: { params: Prom
       certificateCode={ctx.certificateCode}
       aiEnabled={Boolean(env.openai)}
       isPreviewMode={!ctx.isEnrolled}
+      announcements={announcements.map((a) => ({ ...a, createdAt: a.createdAt.toISOString() }))}
+      initialTab={initialTab}
     />
   )
 }

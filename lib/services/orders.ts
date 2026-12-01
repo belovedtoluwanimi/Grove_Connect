@@ -1,48 +1,89 @@
-import { and, desc, eq, gt, inArray, lt, sql } from 'drizzle-orm'
+import { and, desc, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm'
 import { z } from 'zod'
-import { db } from '@/lib/db'
-import { courses, enrollments, orderItems, orders, paymentEvents, users } from '@/lib/db/schema'
+import { db, type Executor } from '@/lib/db'
+import { courses, enrollments, gifts, orderItems, orders, organizationMembers, organizations, paymentEvents, users, type SubscriptionPlan } from '@/lib/db/schema'
 import { env } from '@/lib/env'
 import { randomToken } from '@/lib/auth/crypto'
+import { sendEmail } from '@/lib/email'
 import { ServiceError } from './errors'
 import { splitAmount, sumSplits } from './fees'
 import { initializeTransaction, isPaystackConfigured, verifyTransaction, type PaystackTransaction } from './paystack'
 import { notify } from './notifications'
+import { priceCourses, recordRedemptions } from './coupons'
+import { recordCommission, resolveAffiliate } from './affiliates'
+import { activateSubscription, MAX_TEAM_SEATS, ownedCourseIds, planPrice, PLUS_NAME, revokeSubscriptionPeriod } from './subscriptions'
 
 const courseIdsSchema = z.array(z.uuid()).min(1, 'Your cart is empty.').max(20, 'You can buy up to 20 courses at once.')
 
+const giftSchema = z.object({
+  email: z.email('Enter the recipient’s email address').transform((e) => e.toLowerCase()),
+  name: z.string().trim().max(80).optional().transform((v) => v || null),
+  message: z.string().trim().max(500).optional().transform((v) => v || null),
+})
+
+export type CheckoutOptions = {
+  /** Coupon codes the buyer entered. Site-wide auto-apply sales are added automatically. */
+  couponCodes?: string[]
+  /** Buy the courses for someone else. They receive a code to redeem. */
+  gift?: { email: string; name?: string; message?: string } | null
+  /** Affiliate referral code from the buyer's cookie. */
+  referralCode?: string | null
+}
+
 export type CheckoutResult = { kind: 'enrolled'; courseIds: string[] } | { kind: 'redirect'; url: string; reference: string }
 
+/** Enrols, upgrading a borrowed (subscription) enrolment to a permanent one. */
+async function grantEnrollments(executor: Executor, rows: { userId: string; courseId: string; source: 'purchase' | 'free' | 'gift'; orderId?: string }[]) {
+  if (rows.length === 0) return
+  await executor
+    .insert(enrollments)
+    .values(rows)
+    .onConflictDoUpdate({
+      target: [enrollments.userId, enrollments.courseId],
+      set: { source: sql`excluded.source`, orderId: sql`excluded.order_id` },
+      setWhere: sql`${enrollments.source} = 'subscription'`,
+    })
+}
+
 /**
- * Starts checkout for the given courses. Prices, ownership and enrolment are all resolved here on
- * the server; the client only sends course ids.
+ * Starts checkout for the given courses. Prices, discounts, ownership and enrolment are all resolved
+ * here on the server; the client only sends course ids and the codes it was given.
  */
-export async function startCheckout(userId: string, rawCourseIds: unknown): Promise<CheckoutResult> {
+export async function startCheckout(userId: string, rawCourseIds: unknown, options: CheckoutOptions = {}): Promise<CheckoutResult> {
   const parsed = courseIdsSchema.safeParse(Array.isArray(rawCourseIds) ? [...new Set(rawCourseIds)] : rawCourseIds)
   if (!parsed.success) throw new ServiceError(parsed.error.issues[0].message)
   const ids = parsed.data
 
-  const [buyer] = await db.select({ email: users.email }).from(users).where(eq(users.id, userId))
+  const [buyer] = await db.select({ email: users.email, name: users.fullName }).from(users).where(eq(users.id, userId))
   if (!buyer) throw new ServiceError('Sign in again to continue.')
+
+  let gift: z.infer<typeof giftSchema> | null = null
+  if (options.gift) {
+    const g = giftSchema.safeParse(options.gift)
+    if (!g.success) throw new ServiceError(g.error.issues[0].message, 'invalid')
+    if (g.data.email === buyer.email.toLowerCase()) throw new ServiceError('That’s your own email — buy the course for yourself instead.')
+    gift = g.data
+  }
 
   const available = await db
     .select({ id: courses.id, title: courses.title, priceAmount: courses.priceAmount, currency: courses.currency, instructorId: courses.instructorId })
     .from(courses)
     .where(and(inArray(courses.id, ids), eq(courses.status, 'published')))
-  const owned = new Set(
-    (await db.select({ courseId: enrollments.courseId }).from(enrollments).where(and(eq(enrollments.userId, userId), inArray(enrollments.courseId, ids)))).map((r) => r.courseId),
-  )
+  // A gift can be a course the buyer already owns; a purchase for yourself can't.
+  const owned = gift ? new Set<string>() : await ownedCourseIds(userId, ids)
   const purchasable = available.filter((c) => !owned.has(c.id) && c.instructorId !== userId)
-  if (purchasable.length === 0) throw new ServiceError('You already have access to everything in your cart.', 'nothing_to_buy')
+  if (purchasable.length === 0) throw new ServiceError(gift ? 'None of these courses can be gifted.' : 'You already have access to everything in your cart.', 'nothing_to_buy')
 
-  const free = purchasable.filter((c) => c.priceAmount === 0)
-  const paid = purchasable.filter((c) => c.priceAmount > 0)
+  const prices = new Map((await priceCourses(purchasable, options.couponCodes ?? [])).map((p) => [p.courseId, p]))
+  const free = purchasable.filter((c) => prices.get(c.id)!.amount === 0)
+  const paid = purchasable.filter((c) => prices.get(c.id)!.amount > 0)
 
+  if (gift && free.length) throw new ServiceError('Free courses can’t be gifted — just share the link. Remove them to continue.')
   if (free.length) {
-    await db
-      .insert(enrollments)
-      .values(free.map((c) => ({ userId, courseId: c.id, source: 'free' as const })))
-      .onConflictDoNothing()
+    await db.transaction(async (tx) => {
+      await grantEnrollments(tx, free.map((c) => ({ userId, courseId: c.id, source: 'free' as const })))
+      await recordRedemptions(tx, free.map((c) => prices.get(c.id)!.couponId))
+    })
   }
   if (paid.length === 0) return { kind: 'enrolled', courseIds: free.map((c) => c.id) }
 
@@ -54,9 +95,10 @@ export async function startCheckout(userId: string, rawCourseIds: unknown): Prom
   const currency = paid[0].currency
 
   const feeBps = env.platformFeeBps
-  const lines = paid.map((c) => ({ course: c, split: splitAmount(c.priceAmount, feeBps) }))
+  const lines = paid.map((c) => ({ course: c, price: prices.get(c.id)!, split: splitAmount(prices.get(c.id)!.amount, feeBps) }))
   const totals = sumSplits(lines.map((l) => l.split))
   const reference = `GC-${randomToken(12)}`
+  const affiliateId = await resolveAffiliate(options.referralCode, userId)
 
   const order = await db.transaction(async (tx) => {
     const [created] = await tx
@@ -69,6 +111,10 @@ export async function startCheckout(userId: string, rawCourseIds: unknown): Prom
         platformFeeAmount: totals.platformFee,
         instructorAmount: totals.instructorAmount,
         feeBps,
+        affiliateId,
+        giftRecipientEmail: gift?.email ?? null,
+        giftRecipientName: gift?.name ?? null,
+        giftMessage: gift?.message ?? null,
       })
       .returning()
     await tx.insert(orderItems).values(
@@ -80,25 +126,77 @@ export async function startCheckout(userId: string, rawCourseIds: unknown): Prom
         unitAmount: l.split.gross,
         platformFeeAmount: l.split.platformFee,
         instructorAmount: l.split.instructorAmount,
+        listAmount: l.price.listAmount,
+        couponId: l.price.couponId,
       })),
     )
     return created
   })
 
+  return redirectToPaystack(order, buyer.email, { order_id: order.id, course_ids: paid.map((c) => c.id), gift: Boolean(gift) })
+}
+
+async function redirectToPaystack(order: { id: string; reference: string; totalAmount: number; currency: string }, email: string, metadata: Record<string, unknown>): Promise<CheckoutResult> {
   try {
     const init = await initializeTransaction({
-      email: buyer.email,
+      email,
       amount: order.totalAmount,
-      currency,
-      reference,
+      currency: order.currency,
+      reference: order.reference,
       callbackUrl: `${env.appUrl}/checkout/complete`,
-      metadata: { order_id: order.id, course_ids: paid.map((c) => c.id) },
+      metadata,
     })
-    return { kind: 'redirect', url: init.authorization_url, reference }
+    return { kind: 'redirect', url: init.authorization_url, reference: order.reference }
   } catch (error) {
     await db.update(orders).set({ status: 'failed', failureReason: 'initialization_failed' }).where(eq(orders.id, order.id))
     throw error
   }
+}
+
+const subscriptionCheckoutSchema = z.discriminatedUnion('plan', [
+  z.object({ plan: z.enum(['monthly', 'annual']) }),
+  z.object({ plan: z.literal('team'), organizationId: z.uuid(), seats: z.coerce.number().int().min(2, 'Teams need at least 2 seats').max(MAX_TEAM_SEATS) }),
+])
+
+/** Starts a Grove Plus payment: a personal plan, or a month of team seats. */
+export async function startSubscriptionCheckout(userId: string, input: unknown, referralCode?: string | null): Promise<CheckoutResult> {
+  const parsed = subscriptionCheckoutSchema.safeParse(input)
+  if (!parsed.success) throw new ServiceError(parsed.error.issues[0].message, 'invalid')
+  const data = parsed.data
+  const [buyer] = await db.select({ email: users.email }).from(users).where(eq(users.id, userId))
+  if (!buyer) throw new ServiceError('Sign in again to continue.')
+  if (!isPaystackConfigured()) throw new ServiceError('Payments are not configured yet. Please try again later.', 'payments_unconfigured')
+
+  let seats = 1
+  let organizationId: string | null = null
+  if (data.plan === 'team') {
+    const [org] = await db.select({ id: organizations.id, ownerId: organizations.ownerId }).from(organizations).where(eq(organizations.id, data.organizationId))
+    if (!org || org.ownerId !== userId) throw new ServiceError('Team not found.', 'not_found')
+    const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(organizationMembers).where(eq(organizationMembers.organizationId, org.id))
+    if (data.seats < count) throw new ServiceError(`Your team already has ${count} people. Choose at least ${count} seats, or remove someone first.`)
+    seats = data.seats
+    organizationId = org.id
+  }
+  const plan: SubscriptionPlan = data.plan
+  const split = splitAmount(planPrice(plan, seats), env.platformFeeBps)
+  const [order] = await db
+    .insert(orders)
+    .values({
+      userId,
+      reference: `GC-${randomToken(12)}`,
+      currency: 'NGN',
+      kind: 'subscription',
+      subscriptionPlan: plan,
+      seats,
+      organizationId,
+      totalAmount: split.gross,
+      platformFeeAmount: split.platformFee,
+      instructorAmount: split.instructorAmount,
+      feeBps: split.feeBps,
+      affiliateId: await resolveAffiliate(referralCode, userId),
+    })
+    .returning()
+  return redirectToPaystack(order, buyer.email, { order_id: order.id, subscription: plan, seats })
 }
 
 export type FulfilmentOutcome = 'paid' | 'already_paid' | 'failed' | 'pending' | 'not_found'
@@ -215,43 +313,110 @@ export async function adminRecheckOrder(reference: string, verify: (ref: string)
 }
 
 async function fulfilOrder(orderId: string, providerTransactionId: string, paidAt: Date): Promise<FulfilmentOutcome> {
-  return db.transaction(async (tx) => {
+  const emails: Parameters<typeof sendEmail>[0][] = []
+  const outcome = await db.transaction(async (tx): Promise<FulfilmentOutcome> => {
     const [order] = await tx
       .update(orders)
       .set({ status: 'paid', paidAt, providerTransactionId, failureReason: null })
       .where(and(eq(orders.id, orderId), inArray(orders.status, ['pending', 'failed'])))
       .returning()
     if (!order) return 'already_paid'
+    await recordCommission(tx, order)
+
+    if (order.kind === 'subscription') {
+      const until = await activateSubscription(tx, order)
+      const what = order.subscriptionPlan === 'team' ? `${order.seats} team seats` : `${PLUS_NAME} (${order.subscriptionPlan})`
+      await notify({ userId: order.userId, type: 'success', title: `${PLUS_NAME} is active`, message: `Payment confirmed for ${what}. Access runs until ${until.toLocaleDateString('en-NG', { day: 'numeric', month: 'long', year: 'numeric' })}.`, link: order.subscriptionPlan === 'team' ? '/teams' : '/plus' }, tx)
+      return 'paid'
+    }
+
     const items = await tx.select().from(orderItems).where(eq(orderItems.orderId, order.id))
-    await tx
-      .insert(enrollments)
-      .values(items.map((i) => ({ userId: order.userId, courseId: i.courseId, orderId: order.id, source: 'purchase' as const })))
-      .onConflictDoNothing()
+    await recordRedemptions(tx, items.map((i) => i.couponId))
+    const instructorNotes = items.map((i) => ({ userId: i.instructorId, type: 'success' as const, title: 'New enrolment', message: `Someone just ${order.giftRecipientEmail ? 'bought' : 'enrolled in'} “${i.title}”${order.giftRecipientEmail ? ' as a gift' : ''}.`, link: '/studio' }))
+
+    if (order.giftRecipientEmail) {
+      const created = await tx
+        .insert(gifts)
+        .values(items.map((i) => ({ orderId: order.id, courseId: i.courseId, senderId: order.userId, recipientEmail: order.giftRecipientEmail!, recipientName: order.giftRecipientName, message: order.giftMessage, code: randomToken(10).toUpperCase().replace(/[^A-Z0-9]/g, '9').slice(0, 12) })))
+        .onConflictDoNothing()
+        .returning({ code: gifts.code, courseId: gifts.courseId })
+      const [sender] = await tx.select({ name: users.fullName, email: users.email }).from(users).where(eq(users.id, order.userId))
+      const from = sender?.name || sender?.email || 'Someone'
+      for (const g of created) {
+        const title = items.find((i) => i.courseId === g.courseId)?.title ?? 'a course'
+        emails.push({
+          to: order.giftRecipientEmail,
+          subject: `${from} sent you a course on Grove Connect`,
+          title: `${order.giftRecipientName ? `${order.giftRecipientName}, you` : 'You'}’ve been gifted “${title}”`,
+          paragraphs: [`${from} bought you lifetime access to “${title}”.`, ...(order.giftMessage ? [`Their message: “${order.giftMessage}”`] : []), 'Open the link below and sign in (or create a free account) to start learning.'],
+          action: { label: 'Redeem your gift', url: `${env.appUrl}/gift/${g.code}` },
+        })
+      }
+      await notify([...instructorNotes, { userId: order.userId, type: 'success' as const, title: 'Gift sent', message: `We emailed ${order.giftRecipientEmail} a link to redeem ${items.length === 1 ? `“${items[0].title}”` : `${items.length} courses`}.`, link: '/dashboard' }], tx)
+      return 'paid'
+    }
+
+    await grantEnrollments(tx, items.map((i) => ({ userId: order.userId, courseId: i.courseId, orderId: order.id, source: 'purchase' as const })))
     await notify(
-      [
-        ...items.map((i) => ({
-          userId: i.instructorId,
-          type: 'success' as const,
-          title: 'New enrolment',
-          message: `Someone just enrolled in “${i.title}”.`,
-          link: '/studio',
-        })),
-        { userId: order.userId, type: 'success' as const, title: 'Payment confirmed', message: `You now have access to ${items.length === 1 ? `“${items[0].title}”` : `${items.length} courses`}.`, link: '/dashboard' },
-      ],
+      [...instructorNotes, { userId: order.userId, type: 'success' as const, title: 'Payment confirmed', message: `You now have access to ${items.length === 1 ? `“${items[0].title}”` : `${items.length} courses`}.`, link: '/dashboard' }],
       tx,
     )
     return 'paid'
   })
+  // Email only after the payment is committed, and never let a mail failure undo it.
+  for (const mail of emails) await sendEmail(mail).catch((error) => console.error('Gift email failed', error instanceof Error ? error.message : error))
+  return outcome
 }
 
-/** Refunds revoke the access that the order granted. */
+/** Refunds revoke what the order granted: course access, unredeemed gifts, or the subscription period. */
 export async function markRefunded(reference: string) {
   await db.transaction(async (tx) => {
     const [order] = await tx.update(orders).set({ status: 'refunded' }).where(and(eq(orders.reference, reference), eq(orders.status, 'paid'))).returning()
     if (!order) return
+    if (order.kind === 'subscription') await revokeSubscriptionPeriod(tx, order)
     await tx.delete(enrollments).where(eq(enrollments.orderId, order.id))
-    await notify({ userId: order.userId, type: 'warning', title: 'Refund processed', message: 'Your refund has been processed and access to the course(s) has been removed.' }, tx)
+    await tx.delete(gifts).where(and(eq(gifts.orderId, order.id), isNull(gifts.redeemedBy)))
+    await notify({ userId: order.userId, type: 'warning', title: 'Refund processed', message: order.kind === 'subscription' ? `Your ${PLUS_NAME} payment was refunded and that period of access removed.` : 'Your refund has been processed and access to the course(s) has been removed.' }, tx)
   })
+}
+
+// ---------------------------------------------------------------------------
+// Gifts
+// ---------------------------------------------------------------------------
+
+export async function getGift(code: string) {
+  const clean = code.trim().toUpperCase()
+  if (!/^[A-Z0-9]{6,20}$/.test(clean)) return null
+  const [row] = await db
+    .select({ gift: gifts, orderStatus: orders.status, courseTitle: courses.title, courseSlug: courses.slug, thumbnailUrl: courses.thumbnailUrl, senderName: users.fullName })
+    .from(gifts)
+    .innerJoin(orders, eq(orders.id, gifts.orderId))
+    .innerJoin(courses, eq(courses.id, gifts.courseId))
+    .innerJoin(users, eq(users.id, gifts.senderId))
+    .where(eq(gifts.code, clean))
+  return row ?? null
+}
+
+export async function redeemGift(userId: string, code: string) {
+  const row = await getGift(code)
+  if (!row || row.orderStatus !== 'paid') throw new ServiceError('This gift link isn’t valid.', 'not_found')
+  if (row.gift.redeemedBy && row.gift.redeemedBy !== userId) throw new ServiceError('This gift has already been redeemed.')
+  await db.transaction(async (tx) => {
+    await tx.update(gifts).set({ redeemedBy: userId, redeemedAt: new Date() }).where(and(eq(gifts.id, row.gift.id), isNull(gifts.redeemedBy)))
+    await grantEnrollments(tx, [{ userId, courseId: row.gift.courseId, orderId: row.gift.orderId, source: 'gift' }])
+  })
+  if (!row.gift.redeemedBy) await notify({ userId: row.gift.senderId, type: 'success', title: 'Your gift was redeemed', message: `${row.gift.recipientName ?? row.gift.recipientEmail} started “${row.courseTitle}”.` })
+  return row.courseSlug
+}
+
+export async function listGiftsSent(userId: string) {
+  return db
+    .select({ code: gifts.code, recipientEmail: gifts.recipientEmail, redeemedAt: gifts.redeemedAt, createdAt: gifts.createdAt, courseTitle: courses.title })
+    .from(gifts)
+    .innerJoin(courses, eq(courses.id, gifts.courseId))
+    .where(eq(gifts.senderId, userId))
+    .orderBy(desc(gifts.createdAt))
+    .limit(50)
 }
 
 type WebhookEvent = { event?: string; data?: { id?: number | string; reference?: string; transaction_reference?: string; transaction?: { reference?: string } } }

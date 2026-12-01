@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useState, useTransition } from 'react'
-import { ArrowLeft, Check, ChevronDown, Download, FileText, ListChecks, Loader2, PlayCircle, Presentation, WifiOff, X } from 'lucide-react'
+import { ArrowLeft, Check, ChevronDown, ClipboardCheck, Download, FileText, ListChecks, Loader2, PlayCircle, Presentation, WifiOff, X } from 'lucide-react'
 import { del, get, set } from 'idb-keyval'
 import type { Curriculum, Lecture } from '@/lib/validation/curriculum'
 import { setLectureCompleteAction } from '@/app/actions/learning'
@@ -10,7 +10,8 @@ import { ProgressBar } from '@/components/ui/misc'
 import { Notice } from '@/components/ui/notice'
 import { cn } from '@/lib/cn'
 import { LectureContent } from './content'
-import { LecturePanels } from './panels'
+import { LecturePanels, type Tab } from './panels'
+import type { AnnouncementDTO } from './discussions'
 
 export type PlayerCourse = {
   id: string
@@ -35,9 +36,11 @@ type Props = {
   certificateCode: string | null
   aiEnabled: boolean
   isPreviewMode: boolean
+  announcements: AnnouncementDTO[]
+  initialTab?: Tab
 }
 
-const TYPE_ICON = { video: PlayCircle, video_slide: Presentation, article: FileText, quiz: ListChecks, practice_test: ListChecks } as const
+const TYPE_ICON = { video: PlayCircle, video_slide: Presentation, article: FileText, quiz: ListChecks, practice_test: ListChecks, assignment: ClipboardCheck } as const
 const offlineKey = (courseId: string, lectureId: string) => `video-${courseId}-${lectureId}`
 
 export function Player(props: Props) {
@@ -218,6 +221,8 @@ export function Player(props: Props) {
                 autoplay={user.autoplay}
                 speed={user.speed}
                 onFinished={() => toggleComplete(active, true, true)}
+                courseId={course.id}
+                viewerMode={props.isPreviewMode ? 'staff' : 'learner'}
               />
               <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6">
                 <div className="flex flex-wrap items-start justify-between gap-4 border-b hairline pb-6">
@@ -247,6 +252,8 @@ export function Player(props: Props) {
                   canReview={props.canReview}
                   myReview={props.myReview}
                   aiEnabled={props.aiEnabled}
+                  announcements={props.announcements}
+                  initialTab={props.initialTab}
                 />
               </div>
             </>

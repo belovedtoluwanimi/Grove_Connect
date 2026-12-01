@@ -1,14 +1,14 @@
 import Link from 'next/link'
+import { SearchBox } from './search-box'
 import { getCurrentUser } from '@/lib/auth/session'
 import { unreadCount } from '@/lib/services/notifications'
 import { Wordmark } from './logo'
 import { CartLink, MobileNav, AccountMenu, HeaderShell, DesktopNav } from './header-client'
 
 export const NAV = [
-  { href: '/courses', label: 'Academy' },
+  { href: '/courses', label: 'Courses' },
+  { href: '/courses?price=free', label: 'Free courses' },
   { href: '/teach', label: 'Teach' },
-  { href: '/community', label: 'Community' },
-  { href: '/about', label: 'About' },
 ] as const
 
 export async function SiteHeader() {
@@ -21,10 +21,11 @@ export async function SiteHeader() {
         <Link href="/" aria-label="Grove Connect home" className="shrink-0">
           <Wordmark />
         </Link>
-        <div className="hidden flex-1 justify-center md:flex">
+        <div className="hidden shrink-0 md:flex">
           <DesktopNav nav={NAV} />
         </div>
-        <div className="ml-auto flex items-center gap-1 sm:gap-2 md:ml-0">
+        <SearchBox className="hidden max-w-md flex-1 lg:block" />
+        <div className="ml-auto flex items-center gap-1 sm:gap-2">
           <CartLink />
           {account ? (
             <AccountMenu account={account} />

@@ -12,6 +12,7 @@ export type BuilderData = {
   thumbnailUrl: string | null
   promoVideoUrl: string | null
   priceAmount: number
+  inSubscription: boolean
   objectives: string[]
   prerequisites: string[]
   curriculum: Curriculum

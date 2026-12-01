@@ -2,10 +2,12 @@ import Link from 'next/link'
 import { SITE } from '@/lib/site'
 import { Wordmark } from './logo'
 
+const cat = (c: string) => `/courses?category=${encodeURIComponent(c)}`
+
 const COLUMNS = [
-  { title: 'Learn', links: [['Grove Academy', '/courses'], ['Free lessons on Grove+', SITE.social.youtube], ['Certificates', '/dashboard']] },
-  { title: 'Create', links: [['Teach on Grove', '/teach'], ['Tutor studio', '/studio'], ['Mentorship', '/mentorship']] },
-  { title: 'Grove', links: [['About', '/about'], ['Community', '/community'], ['Careers', '/careers'], ['Contact', '/contact']] },
+  { title: 'Browse', links: [['All courses', '/courses'], ['Free courses', '/courses?price=free'], ['Top rated', '/courses?sort=rating'], ['Grove Plus', '/plus'], ['Grove for teams', '/teams']] },
+  { title: 'Categories', links: [['Development', cat('Development')], ['Design', cat('Design')], ['Video & Film', cat('Video & Film')], ['Marketing', cat('Marketing')], ['Business', cat('Business')]] },
+  { title: 'More', links: [['My learning', '/dashboard'], ['Gift a course', '/courses'], ['Affiliate program', '/affiliate'], ['Teach on Grove', '/teach'], ['Help & support', '/contact']] },
 ] as const
 
 export function SiteFooter() {
@@ -17,7 +19,7 @@ export function SiteFooter() {
         <div className="md:col-span-5">
           <Wordmark />
           <p className="mt-5 max-w-sm text-sm leading-relaxed text-mute">
-            A creator and technology learning community, rooted in {SITE.location.split(',').slice(0, 2).join(',')}. Built for Africa’s next generation of makers.
+            Practical online courses in development, design, video, marketing and business. Preview free, learn at your own pace, and earn a certificate you can share.
           </p>
           <ul className="mt-6 flex flex-wrap gap-2 text-sm">
             {Object.entries(SITE.social).map(([name, href], i) => (
@@ -51,7 +53,7 @@ export function SiteFooter() {
       </div>
       <div className="relative border-t hairline">
         <div className="container-page flex flex-col gap-3 py-6 text-xs text-mute sm:flex-row sm:items-center sm:justify-between">
-          <p>© {new Date().getFullYear()} Grove Connect. Made in Kwara.</p>
+          <p>© {new Date().getFullYear()} {SITE.name}. All rights reserved.</p>
           <div className="flex gap-5">
             <Link href="/terms" className="hover:text-paper">Terms</Link>
             <Link href="/privacy" className="hover:text-paper">Privacy</Link>

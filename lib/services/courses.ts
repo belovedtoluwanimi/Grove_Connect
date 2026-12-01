@@ -39,6 +39,7 @@ export const courseDraftSchema = z.object({
     .max(MAX_PRICE_MINOR)
     .refine((v) => v === 0 || v >= 50_000, 'Paid courses must cost at least ₦500')
     .default(0),
+  inSubscription: z.boolean().default(false),
   objectives: z.array(z.string().trim().max(160)).max(20).default([]),
   prerequisites: z.array(z.string().trim().max(160)).max(20).default([]),
   curriculum: curriculumSchema.default([]),
@@ -120,6 +121,7 @@ export async function saveDraft(user: { id: string; role: Role }, courseId: stri
       thumbnailUrl: data.thumbnailUrl,
       promoVideoUrl: data.promoVideoUrl,
       priceAmount: data.priceAmount,
+      inSubscription: data.inSubscription,
       objectives: data.objectives.filter(Boolean),
       prerequisites: data.prerequisites.filter(Boolean),
       curriculum: sanitizeCurriculum(data.curriculum),
@@ -280,7 +282,7 @@ const ratingSql = sql<number | null>`(select round(avg(r.rating)::numeric, 1)::f
 const reviewCountSql = sql<number>`(select count(*)::int from ${reviews} r where r.course_id = ${COURSE_ID})`
 const studentCountSql = sql<number>`(select count(*)::int from ${enrollments} e where e.course_id = ${COURSE_ID})`
 
-const cardFields = {
+export const cardFields = {
   id: courses.id,
   slug: courses.slug,
   title: courses.title,
@@ -298,15 +300,19 @@ const cardFields = {
   studentCount: studentCountSql,
 }
 
-export type CatalogQuery = { q?: string; category?: string; level?: string; price?: 'free' | 'paid'; sort?: 'newest' | 'popular' | 'rating' | 'price_low' }
+export type CatalogQuery = { q?: string; category?: string; level?: string; price?: 'free' | 'paid'; plus?: boolean; sort?: 'newest' | 'popular' | 'rating' | 'price_low' }
 
 export async function listPublishedCourses(query: CatalogQuery = {}, limit = 48): Promise<CourseCard[]> {
   const conditions: SQL[] = [eq(courses.status, 'published')]
   const q = query.q?.trim().slice(0, 100)
   if (q) {
     const pattern = `%${q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`
-    conditions.push(or(ilike(courses.title, pattern), ilike(courses.subtitle, pattern), ilike(courses.category, pattern), ilike(users.fullName, pattern), ilike(courses.primaryTopic, pattern))!)
+    // Exact substring matches, plus fuzzy title matches so small typos ("photoshp") still find courses.
+    conditions.push(
+      or(ilike(courses.title, pattern), ilike(courses.subtitle, pattern), ilike(courses.category, pattern), ilike(users.fullName, pattern), ilike(courses.primaryTopic, pattern), sql`word_similarity(${q}, ${courses.title}) > 0.4`)!,
+    )
   }
+  if (query.plus) conditions.push(eq(courses.inSubscription, true))
   if (query.category && (CATEGORIES as readonly string[]).includes(query.category)) conditions.push(eq(courses.category, query.category))
   if (query.level && query.level in LEVEL_LABELS) conditions.push(eq(courses.level, query.level as CourseLevel))
   if (query.price === 'free') conditions.push(eq(courses.priceAmount, 0))
@@ -318,7 +324,9 @@ export async function listPublishedCourses(query: CatalogQuery = {}, limit = 48)
         ? [sql`${ratingSql} desc nulls last`, desc(reviewCountSql)]
         : query.sort === 'price_low'
           ? [courses.priceAmount, desc(courses.publishedAt)]
-          : [desc(courses.publishedAt)]
+          : q
+            ? [desc(sql`word_similarity(${q}, ${courses.title})`), desc(studentCountSql)]
+            : [desc(courses.publishedAt)]
   return db
     .select(cardFields)
     .from(courses)
@@ -335,6 +343,92 @@ export async function listCategoriesWithCounts() {
     .where(and(eq(courses.status, 'published'), sql`${courses.category} is not null`))
     .groupBy(courses.category)
     .orderBy(desc(sql`count(*)`))
+}
+
+/** Recent 4–5 star reviews with a written comment, on published courses — homepage social proof. */
+export async function listFeaturedReviews(limit = 6) {
+  return db
+    .select({ id: reviews.id, rating: reviews.rating, comment: reviews.comment, learnerName: users.fullName, courseTitle: courses.title, courseSlug: courses.slug })
+    .from(reviews)
+    .innerJoin(courses, eq(courses.id, reviews.courseId))
+    .innerJoin(users, eq(users.id, reviews.userId))
+    .where(and(eq(courses.status, 'published'), sql`${reviews.rating} >= 4`, sql`length(trim(${reviews.comment})) >= 40`))
+    .orderBy(desc(reviews.rating), desc(reviews.createdAt))
+    .limit(limit)
+}
+
+export type Suggestion = { kind: 'course' | 'category' | 'instructor'; label: string; href: string; sub?: string }
+
+/** Search-as-you-type: a few courses, categories and instructors, tolerant of small typos. */
+export async function suggest(rawQ: string): Promise<Suggestion[]> {
+  const q = rawQ.trim().slice(0, 60)
+  if (q.length < 2) return []
+  const pattern = `%${q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`
+  const courseRows = await db
+    .select({ title: courses.title, slug: courses.slug, instructor: users.fullName })
+    .from(courses)
+    .innerJoin(users, eq(users.id, courses.instructorId))
+    .where(and(eq(courses.status, 'published'), or(ilike(courses.title, pattern), sql`word_similarity(${q}, ${courses.title}) > 0.35`)))
+    .orderBy(desc(sql`word_similarity(${q}, ${courses.title})`), desc(studentCountSql))
+    .limit(6)
+  const instructorRows = await db
+    .selectDistinct({ id: users.id, name: users.fullName })
+    .from(users)
+    .innerJoin(courses, and(eq(courses.instructorId, users.id), eq(courses.status, 'published')))
+    .where(or(ilike(users.fullName, pattern), sql`word_similarity(${q}, ${users.fullName}) > 0.5`))
+    .limit(3)
+  const lower = q.toLowerCase()
+  const categoryRows = CATEGORIES.filter((c) => c.toLowerCase().includes(lower)).slice(0, 3)
+  return [
+    ...courseRows.map((c) => ({ kind: 'course' as const, label: c.title, href: `/courses/${c.slug}`, sub: c.instructor })),
+    ...categoryRows.map((c) => ({ kind: 'category' as const, label: c, href: `/courses?category=${encodeURIComponent(c)}` })),
+    ...instructorRows.map((i) => ({ kind: 'instructor' as const, label: i.name, href: `/instructors/${i.id}`, sub: 'Instructor' })),
+  ]
+}
+
+/** "Students also bought": other courses most often owned by this course's learners. */
+export async function listAlsoBought(courseId: string, limit = 6): Promise<CourseCard[]> {
+  const ranked = await db.execute<{ course_id: string }>(sql`
+    select e2.course_id
+    from ${enrollments} e1
+    join ${enrollments} e2 on e2.user_id = e1.user_id and e2.course_id <> e1.course_id
+    join ${courses} c on c.id = e2.course_id and c.status = 'published'
+    where e1.course_id = ${courseId}
+    group by e2.course_id
+    order by count(*) desc
+    limit ${limit}`)
+  const ids = ranked.rows.map((r) => r.course_id)
+  if (ids.length === 0) return []
+  const rows = await db.select(cardFields).from(courses).innerJoin(users, eq(users.id, courses.instructorId)).where(inArray(courses.id, ids))
+  return ids.map((id) => rows.find((r) => r.id === id)).filter((r): r is CourseCard => Boolean(r))
+}
+
+export async function listMoreFromInstructor(instructorId: string, excludeCourseId: string | null, limit = 3): Promise<CourseCard[]> {
+  const conditions = [eq(courses.instructorId, instructorId), eq(courses.status, 'published')]
+  if (excludeCourseId) conditions.push(ne(courses.id, excludeCourseId))
+  return db.select(cardFields).from(courses).innerJoin(users, eq(users.id, courses.instructorId)).where(and(...conditions)).orderBy(desc(studentCountSql)).limit(limit)
+}
+
+/** Public instructor profile with aggregate stats across their published courses. */
+export async function getInstructorProfile(instructorId: string) {
+  if (!z.uuid().safeParse(instructorId).success) return null
+  const [user] = await db
+    .select({ id: users.id, fullName: users.fullName, avatarUrl: users.avatarUrl, headline: users.headline, bio: users.bio, socialTwitter: users.socialTwitter, socialLinkedin: users.socialLinkedin, socialInstagram: users.socialInstagram, socialYoutube: users.socialYoutube, website: users.website })
+    .from(users)
+    .where(eq(users.id, instructorId))
+  if (!user) return null
+  const courseList = await listMoreFromInstructor(instructorId, null, 50)
+  if (courseList.length === 0) return null
+  const [stats] = await db
+    .select({
+      students: sql<number>`count(distinct ${enrollments.userId})::int`,
+      reviews: sql<number>`(select count(*)::int from ${reviews} r join ${courses} c on c.id = r.course_id where c.instructor_id = ${instructorId} and c.status = 'published')`,
+      rating: sql<number | null>`(select round(avg(r.rating)::numeric, 1)::float from ${reviews} r join ${courses} c on c.id = r.course_id where c.instructor_id = ${instructorId} and c.status = 'published')`,
+    })
+    .from(enrollments)
+    .innerJoin(courses, eq(courses.id, enrollments.courseId))
+    .where(and(eq(courses.instructorId, instructorId), eq(courses.status, 'published')))
+  return { user, courses: courseList, students: stats?.students ?? 0, reviewCount: stats?.reviews ?? 0, rating: stats?.rating ?? null }
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -362,9 +456,18 @@ export async function getPublicCourse(slugOrId: string) {
     .where(eq(reviews.courseId, row.course.id))
     .orderBy(desc(reviews.createdAt))
     .limit(12)
+  const breakdown = await db
+    .select({ rating: reviews.rating, count: sql<number>`count(*)::int` })
+    .from(reviews)
+    .where(eq(reviews.courseId, row.course.id))
+    .groupBy(reviews.rating)
+  const ratingBreakdown = [5, 4, 3, 2, 1].map((stars) => ({ stars, count: breakdown.find((b) => b.rating === stars)?.count ?? 0 }))
+  const totalSeconds = allLectures(curriculum).reduce((n, l) => n + (l.durationSeconds ?? 0), 0)
   const { curriculum: _private, ...publicCourse } = row.course
   void _private
   return {
+    ratingBreakdown,
+    totalSeconds,
     course: publicCourse,
     outline: toPublicOutline(curriculum),
     lectureCount: allLectures(curriculum).length,

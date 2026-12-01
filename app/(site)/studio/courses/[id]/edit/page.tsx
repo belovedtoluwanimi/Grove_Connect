@@ -30,6 +30,7 @@ export default async function EditCoursePage({ params }: { params: Promise<{ id:
     thumbnailUrl: course.thumbnailUrl,
     promoVideoUrl: course.promoVideoUrl,
     priceAmount: course.priceAmount,
+    inSubscription: course.inSubscription,
     objectives: course.objectives.length >= 4 ? course.objectives : [...course.objectives, '', '', '', ''].slice(0, 4),
     prerequisites: course.prerequisites.length ? course.prerequisites : [''],
     curriculum: course.curriculum,
