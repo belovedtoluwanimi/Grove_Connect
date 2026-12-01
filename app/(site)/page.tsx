@@ -1,3 +1,4 @@
+import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowRight, Briefcase, Camera, Clapperboard, Code, GraduationCap, Music, PenTool, Quote, Sparkles, Sprout, TrendingUp, type LucideIcon } from 'lucide-react'
 import { CATEGORIES, listCategoriesWithCounts, listFeaturedReviews, listPublishedCourses, type CatalogQuery, type CourseCard } from '@/lib/services/courses'
@@ -6,6 +7,8 @@ import { SITE } from '@/lib/site'
 import { LEARNER_FAQ } from '@/lib/faq'
 import { CourseGrid } from '@/components/course/course-card'
 import { Hero } from '@/components/home/hero'
+import { JourneyStory } from '@/components/home/journey'
+import { CATEGORY_PHOTO, MOSAIC, photo } from '@/lib/imagery'
 import { ShareRing, StackedSteps } from '@/components/home/steps'
 import { Aurora, Marquee, Sparkle } from '@/components/motion/decor'
 import { KineticText, Magnetic, Reveal, Stagger } from '@/components/motion/primitives'
@@ -95,6 +98,17 @@ export default async function HomePage() {
         </div>
       </section>
 
+      {/* Story */}
+      <section className="relative pt-16 md:pt-24">
+        <div className="container-page">
+          <p className="eyebrow text-grove-300">How it works</p>
+          <h2 className="display mt-5 max-w-4xl text-display-lg">
+            <KineticText text="Every skill has a story. *Here’s yours.*" onView />
+          </h2>
+        </div>
+      </section>
+      <JourneyStory />
+
       {/* Categories */}
       <section id="categories" className="relative scroll-mt-20 py-16 md:py-24">
         <div className="container-page">
@@ -109,22 +123,29 @@ export default async function HomePage() {
               {totalCourses > 0 ? `All ${totalCourses} courses` : 'All courses'} <ArrowRight aria-hidden className="size-4 transition-transform group-hover:translate-x-1" />
             </Link>
           </div>
-          <Stagger as="ul" className="mt-12 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" gap={0.05}>
-            {CATEGORIES.map((c) => {
+          <Stagger as="ul" className="mt-12 grid auto-rows-[11rem] grid-cols-2 gap-3 sm:auto-rows-[13rem] lg:grid-cols-4" itemClassName="[&:nth-child(1)]:col-span-2 [&:nth-child(1)]:row-span-2 [&:nth-child(6)]:col-span-2 lg:[&:nth-child(6)]:row-span-2" gap={0.05}>
+            {CATEGORIES.map((c, i) => {
               const { icon: Icon, tone } = CATEGORY_ICONS[c]
               const n = counts.get(c) ?? 0
               return (
                 <Link
                   key={c}
                   href={`/courses?category=${encodeURIComponent(c)}`}
-                  className="group flex h-full flex-col gap-6 rounded-3xl border border-white/10 bg-coal-2/70 p-5 transition-all duration-300 hover:-translate-y-1 hover:border-white/25 hover:bg-coal-2"
+                  className="group relative flex h-full flex-col justify-between overflow-hidden rounded-3xl p-4 ring-1 ring-white/10 transition-shadow duration-500 hover:shadow-[0_30px_80px_-30px_rgba(60,196,137,0.45)] sm:p-5"
                 >
-                  <span className={`flex size-12 items-center justify-center rounded-2xl transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110 ${tone}`}>
-                    <Icon aria-hidden className="size-6" />
+                  <Image src={photo(CATEGORY_PHOTO[c], i === 0 ? 1200 : 700)} alt="" fill sizes={i === 0 ? '(min-width: 1024px) 50vw, 100vw' : '(min-width: 1024px) 25vw, 50vw'} className="-z-10 object-cover transition-transform duration-[1.2s] ease-out group-hover:scale-110" />
+                  <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-black/90 via-black/35 to-black/10 transition-opacity duration-500 group-hover:opacity-80" />
+                  <span className={`flex size-11 items-center justify-center rounded-2xl shadow-lg transition-transform duration-500 group-hover:-rotate-6 group-hover:scale-110 ${tone}`}>
+                    <Icon aria-hidden className="size-5" />
                   </span>
-                  <span>
-                    <span className="block font-semibold leading-tight">{c}</span>
-                    <span className="mt-1 block text-sm text-mute">{n > 0 ? `${n} course${n === 1 ? '' : 's'}` : 'Coming soon'}</span>
+                  <span className="flex items-end justify-between gap-3">
+                    <span>
+                      <span className={`display block leading-tight text-white ${i === 0 ? 'text-3xl sm:text-5xl' : 'text-lg sm:text-xl'}`}>{c}</span>
+                      <span className="mt-1 block text-sm text-white/70">{n > 0 ? `${n} course${n === 1 ? '' : 's'}` : 'Coming soon'}</span>
+                    </span>
+                    <span aria-hidden className="flex size-9 shrink-0 translate-y-2 items-center justify-center rounded-full bg-white text-ink opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
+                      <ArrowRight className="size-4 -rotate-45" />
+                    </span>
                   </span>
                 </Link>
               )
@@ -240,8 +261,9 @@ export default async function HomePage() {
       </section>
 
       {/* Teach — compact */}
-      <section className="relative overflow-hidden border-y hairline bg-coal py-16 md:py-20">
-        <Aurora palette="grove" intensity={0.4} />
+      <section className="relative isolate overflow-hidden py-20 md:py-28">
+        <Image src={photo('workshop', 1800)} alt="" fill sizes="100vw" className="-z-20 object-cover" />
+        <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(100deg,rgba(10,11,10,0.95)_35%,rgba(10,11,10,0.55)_70%,rgba(8,58,39,0.6))]" />
         <div className="container-page relative grid gap-10 md:grid-cols-12 md:items-center">
           <div className="md:col-span-8">
             <p className="eyebrow text-grove-300">Become an instructor</p>
@@ -261,8 +283,19 @@ export default async function HomePage() {
 
       {/* Close */}
       <section className="grain relative isolate overflow-hidden py-28 text-center md:py-40">
-        <Aurora palette="full" intensity={1.2} className="-z-10" />
-        <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_center,transparent,var(--color-ink)_75%)]" />
+        <div aria-hidden className="absolute inset-0 -z-20 flex -rotate-6 scale-125 flex-col justify-center gap-4 opacity-45">
+          {[0, 1, 2].map((row) => (
+            <Marquee key={row} duration={50 + row * 12} reverse={row % 2 === 1}>
+              {[...MOSAIC.slice(row * 4), ...MOSAIC.slice(0, row * 4)].map((key, i) => (
+                <span key={`${key}-${i}`} className="relative mx-2 block h-40 w-60 shrink-0 overflow-hidden rounded-2xl sm:h-48 sm:w-72">
+                  <Image src={photo(key, 480, 320)} alt="" fill sizes="288px" className="object-cover" />
+                </span>
+              ))}
+            </Marquee>
+          ))}
+        </div>
+        <Aurora palette="full" intensity={0.8} className="-z-10" />
+        <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_center,rgba(10,11,10,0.55),var(--color-ink)_78%)]" />
         <div className="container-page relative z-10">
           <Sparkle className="mx-auto size-10 animate-spin-slow text-sun-300" />
           <h2 className="display mx-auto mt-8 max-w-5xl text-[clamp(3rem,9vw,8rem)] leading-[0.9] tracking-[-0.045em]">

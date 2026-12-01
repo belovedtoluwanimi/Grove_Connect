@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 import { Bell, Heart, LayoutDashboard, LogOut, Menu, Settings, Share2, Shield, ShoppingBag, Sparkles, Users, Video, X } from 'lucide-react'
 import { useCart } from '@/lib/use-cart'
 import { Avatar } from '@/components/ui/misc'
@@ -95,8 +96,11 @@ export function AccountMenu({ account }: { account: Account }) {
   )
 }
 
+const noop = () => () => {}
+
 export function MobileNav({ nav, signedIn }: { nav: readonly { href: string; label: string }[]; signedIn: boolean }) {
   const [open, setOpen] = useState(false)
+  const mounted = useSyncExternalStore(noop, () => true, () => false)
   useCloseOnNavigate(() => setOpen(false))
   useEffect(() => {
     document.body.style.overflow = open ? 'hidden' : ''
@@ -112,8 +116,10 @@ export function MobileNav({ nav, signedIn }: { nav: readonly { href: string; lab
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls="mobile-nav" aria-label={open ? 'Close menu' : 'Open menu'} className="inline-flex size-10 items-center justify-center">
         {open ? <X aria-hidden className="size-5" /> : <Menu aria-hidden className="size-5" />}
       </button>
-      {open && (
-        <div id="mobile-nav" className="fixed inset-x-0 bottom-0 top-16 z-50 overflow-y-auto bg-ink bg-[radial-gradient(circle_at_10%_0%,rgba(60,196,137,0.35),transparent_45%),radial-gradient(circle_at_100%_60%,rgba(240,36,107,0.28),transparent_45%),radial-gradient(circle_at_20%_100%,rgba(255,190,46,0.25),transparent_45%)]">
+      {open && mounted && createPortal(
+        // Portalled to <body>: the header's transform/backdrop-filter would otherwise trap this
+        // fixed panel inside the 64px header bar (making the menu invisible on phones).
+        <div id="mobile-nav" data-lenis-prevent className="fixed inset-x-0 bottom-0 top-16 z-[60] overflow-y-auto bg-ink bg-[radial-gradient(circle_at_10%_0%,rgba(60,196,137,0.35),transparent_45%),radial-gradient(circle_at_100%_60%,rgba(240,36,107,0.28),transparent_45%),radial-gradient(circle_at_20%_100%,rgba(255,190,46,0.25),transparent_45%)]">
           <nav aria-label="Mobile" className="container-page py-6">
             <ul className="border-t hairline">
               {nav.map((item, i) => (
@@ -144,7 +150,8 @@ export function MobileNav({ nav, signedIn }: { nav: readonly { href: string; lab
               )}
             </div>
           </nav>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   )

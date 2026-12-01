@@ -1,8 +1,11 @@
 import type { Metadata } from 'next'
+import Image from 'next/image'
 import Link from 'next/link'
+import { categoryPhoto } from '@/lib/imagery'
+import { KineticText, Stagger } from '@/components/motion/primitives'
 import { notFound, permanentRedirect } from 'next/navigation'
 import { cache } from 'react'
-import { CheckCircle2, ClipboardCheck, Clock, FileText, ListChecks, PlayCircle, Presentation, RefreshCw, Share2, Sparkles } from 'lucide-react'
+import { Award, CheckCircle2, ClipboardCheck, Clock, FileText, ListChecks, PlayCircle, Presentation, RefreshCw, Share2, Sparkles } from 'lucide-react'
 import { getPublicCourse, LEVEL_LABELS, listAlsoBought, listMoreFromInstructor } from '@/lib/services/courses'
 import { getActivePlan, getEntitledEnrollment } from '@/lib/services/subscriptions'
 import { coursePriceFor } from '@/lib/services/coupons'
@@ -101,13 +104,16 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
-      <section className="border-b hairline">
-        <div className="container-page grid gap-10 pb-12 pt-10 md:pt-14 lg:grid-cols-12">
+      <section className="relative isolate overflow-hidden border-b hairline">
+        {/* Atmosphere: the course's own image (or its category photo), blurred into the background. */}
+        <Image src={course.thumbnailUrl ?? categoryPhoto(course.category, 1600)} alt="" fill priority sizes="100vw" className="-z-20 scale-125 animate-[kenburns_20s_ease-out_both] object-cover opacity-50 blur-2xl" />
+        <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(10,11,10,0.55),var(--color-ink)_92%),radial-gradient(ellipse_at_20%_0%,rgba(60,196,137,0.25),transparent_55%)]" />
+        <div className="container-page grid gap-10 pb-12 pt-10 md:pt-16 lg:grid-cols-12">
           <div className="lg:col-span-7">
-            <p className="eyebrow text-grove-300">{course.category ?? 'Course'} · {LEVEL_LABELS[course.level]}</p>
-            <h1 className="display mt-5 text-display-md">{course.title}</h1>
-            {course.subtitle && <p className="mt-5 max-w-2xl text-lg leading-relaxed text-paper/80">{course.subtitle}</p>}
-            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
+            <p className="eyebrow inline-flex animate-rise items-center gap-2 rounded-full border border-white/15 bg-ink/40 px-3 py-1.5 text-grove-300 backdrop-blur">{course.category ?? 'Course'} · {LEVEL_LABELS[course.level]}</p>
+            <h1 className="display mt-6 text-display-md drop-shadow-[0_8px_30px_rgba(0,0,0,0.5)]"><KineticText text={course.title} delay={0.1} stagger={0.04} /></h1>
+            {course.subtitle && <p className="mt-5 max-w-2xl animate-rise text-lg leading-relaxed text-paper/85 [animation-delay:350ms]">{course.subtitle}</p>}
+            <div className="mt-8 flex animate-rise flex-wrap items-center gap-x-6 gap-y-3 text-sm [animation-delay:500ms]">
               <Link href={`/instructors/${instructor.id}`} className="flex items-center gap-2.5 hover:text-grove-300"><Avatar name={instructor.fullName} src={instructor.avatarUrl} size={28} /> {instructor.fullName}</Link>
               <Stars rating={data.rating} count={data.reviewCount} />
               <span className="text-mute tabular">{data.studentCount.toLocaleString()} student{data.studentCount === 1 ? '' : 's'}</span>
@@ -118,11 +124,25 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
               {data.totalSeconds > 0 && <span className="flex items-center gap-1.5"><Clock aria-hidden className="size-3.5" /> {formatDuration(data.totalSeconds)} of video</span>}
               {course.inSubscription && <span className="flex items-center gap-1.5 text-grove-300"><Sparkles aria-hidden className="size-3.5" /> Included in Grove Plus</span>}
             </div>
+            <Stagger className="mt-10 grid max-w-2xl grid-cols-2 gap-3 sm:grid-cols-4" gap={0.08}>
+              {[
+                { icon: PlayCircle, label: `${lectureCount} lessons`, sub: `${outline.length} section${outline.length === 1 ? '' : 's'}`, tone: 'bg-grove-400 text-ink' },
+                { icon: Clock, label: data.totalSeconds > 0 ? formatDuration(data.totalSeconds) : 'Self-paced', sub: data.totalSeconds > 0 ? 'of video' : 'learn anytime', tone: 'bg-sun-400 text-ink' },
+                { icon: ListChecks, label: LEVEL_LABELS[course.level], sub: 'level', tone: 'bg-flame-400 text-white' },
+                { icon: Award, label: 'Certificate', sub: 'on completion', tone: 'bg-violet-400 text-ink' },
+              ].map(({ icon: Icon, label, sub, tone }) => (
+                <div key={sub} className="h-full rounded-2xl border border-white/10 bg-ink/50 p-4 backdrop-blur transition-transform duration-300 hover:-translate-y-1">
+                  <span className={`flex size-9 items-center justify-center rounded-xl ${tone}`}><Icon aria-hidden className="size-4" /></span>
+                  <p className="mt-3 font-semibold leading-tight">{label}</p>
+                  <p className="text-xs text-mute">{sub}</p>
+                </div>
+              ))}
+            </Stagger>
             {locked && access === 'none' && <Notice tone="info" className="mt-6 max-w-xl">Enrol in this course to open the lessons. Free preview lessons are marked below.</Notice>}
             {couponRejected && <Notice tone="error" className="mt-6 max-w-xl">The coupon “{couponCode}” isn’t valid for this course (it may have expired).</Notice>}
           </div>
           <aside className="lg:col-span-5 lg:row-span-2">
-            <div className="border hairline bg-coal lg:sticky lg:top-24">
+            <div className="animate-rise overflow-hidden rounded-3xl border border-white/10 bg-coal/90 shadow-[0_40px_100px_-40px_rgba(0,0,0,0.9)] backdrop-blur [animation-delay:200ms] lg:sticky lg:top-24">
               {course.promoVideoUrl ? (
                 <video src={course.promoVideoUrl} poster={course.thumbnailUrl ?? undefined} controls preload="none" playsInline className="aspect-video w-full bg-black" aria-label="Course promo video" />
               ) : (
@@ -152,18 +172,21 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
         <div className="space-y-16 lg:col-span-7">
           {course.objectives.length > 0 && (
             <section aria-labelledby="learn-heading">
-              <h2 id="learn-heading" className="display text-3xl">What you’ll learn</h2>
-              <ul className="mt-6 grid gap-x-8 gap-y-3 sm:grid-cols-2">
+              <h2 id="learn-heading" className="display text-3xl"><KineticText text="What you’ll *learn*" onView /></h2>
+              <Stagger as="ul" className="mt-6 grid gap-3 sm:grid-cols-2" gap={0.07}>
                 {course.objectives.map((o) => (
-                  <li key={o} className="flex gap-3 text-paper/85"><CheckCircle2 aria-hidden className="mt-0.5 size-4 shrink-0 text-grove-400" />{o}</li>
+                  <div key={o} className="flex h-full gap-3 rounded-2xl border border-white/10 bg-gradient-to-br from-grove-500/10 to-transparent p-4 text-paper/90 transition-colors hover:border-grove-400/40">
+                    <CheckCircle2 aria-hidden className="mt-0.5 size-5 shrink-0 text-grove-400" />
+                    {o}
+                  </div>
                 ))}
-              </ul>
+              </Stagger>
             </section>
           )}
 
           <section aria-labelledby="curriculum-heading">
             <div className="flex items-baseline justify-between gap-4">
-              <h2 id="curriculum-heading" className="display text-3xl">Curriculum</h2>
+              <h2 id="curriculum-heading" className="display text-3xl"><KineticText text="Curriculum" onView /></h2>
               <p className="text-sm text-mute">{outline.length} sections · {lectureCount} lessons</p>
             </div>
             <div className="mt-6 border-t hairline">
@@ -201,7 +224,7 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
 
           {course.prerequisites.length > 0 && (
             <section aria-labelledby="req-heading">
-              <h2 id="req-heading" className="display text-3xl">Before you start</h2>
+              <h2 id="req-heading" className="display text-3xl"><KineticText text="Before you start" onView /></h2>
               <ul className="mt-6 list-disc space-y-2 pl-5 text-paper/85 marker:text-mute">
                 {course.prerequisites.map((p) => <li key={p}>{p}</li>)}
               </ul>
@@ -210,7 +233,7 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
 
           {course.description && (
             <section aria-labelledby="about-heading">
-              <h2 id="about-heading" className="display text-3xl">About this course</h2>
+              <h2 id="about-heading" className="display text-3xl"><KineticText text="About this course" onView /></h2>
               <div className="mt-6 whitespace-pre-line leading-relaxed text-paper/85">{course.description}</div>
             </section>
           )}
@@ -236,7 +259,7 @@ export default async function CoursePage({ params, searchParams }: { params: Pro
 
           <section aria-labelledby="reviews-heading">
             <div className="flex items-baseline justify-between">
-              <h2 id="reviews-heading" className="display text-3xl">Student reviews</h2>
+              <h2 id="reviews-heading" className="display text-3xl"><KineticText text="Student reviews" onView /></h2>
               <Stars rating={data.rating} count={data.reviewCount} />
             </div>
             {data.reviewCount > 0 && (

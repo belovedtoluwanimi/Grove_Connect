@@ -4,6 +4,7 @@ import { LEVEL_LABELS, type CourseCard as CourseCardData } from '@/lib/course-me
 import { formatPrice } from '@/lib/money'
 import { Stars } from '@/components/ui/misc'
 import { cn } from '@/lib/cn'
+import { categoryPhoto } from '@/lib/imagery'
 import { TiltCard } from '@/components/motion/primitives'
 
 const TONES = [
@@ -28,10 +29,12 @@ export function CourseThumb({ src, title, category, className, priority, sizes =
       {src ? (
         <Image src={src} alt="" fill sizes={sizes} priority={priority} className="object-cover transition-transform duration-700 ease-out group-hover:scale-110" />
       ) : (
-        <div className={cn('relative flex h-full flex-col justify-between overflow-hidden bg-gradient-to-br p-5', categoryTone(category).fill)} aria-hidden>
-          <span className="absolute -right-10 -top-10 size-40 animate-blob rounded-full bg-white/20 blur-2xl" />
+        <div className="relative flex h-full flex-col justify-between overflow-hidden p-5" aria-hidden>
+          <Image src={categoryPhoto(category, 700)} alt="" fill sizes={sizes} priority={priority} className="-z-10 object-cover transition-transform duration-700 ease-out group-hover:scale-110" />
+          <span className={cn('absolute inset-0 -z-10 bg-gradient-to-br opacity-80 mix-blend-multiply', categoryTone(category).fill)} />
+          <span className="absolute inset-0 -z-10 bg-gradient-to-t from-black/70 via-black/10" />
           <span className="eyebrow relative text-white/85">{category ?? 'Course'}</span>
-          <span className="display relative line-clamp-3 text-2xl text-white">{title}</span>
+          <span className="display relative line-clamp-3 text-2xl text-white drop-shadow-lg">{title}</span>
         </div>
       )}
     </div>

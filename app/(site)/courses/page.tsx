@@ -1,5 +1,8 @@
 import type { Metadata } from 'next'
+import Image from 'next/image'
 import Link from 'next/link'
+import { CATEGORY_PHOTO, photo } from '@/lib/imagery'
+import { Reveal } from '@/components/motion/primitives'
 import { Sparkles } from 'lucide-react'
 import { CATEGORIES, LEVEL_LABELS, listPublishedCourses, type CatalogQuery } from '@/lib/services/courses'
 import { CourseGrid } from '@/components/course/course-card'
@@ -35,15 +38,35 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
     sort: (['newest', 'popular', 'rating', 'price_low'] as const).find((s) => s === params.sort),
   }
   const courses = await listPublishedCourses(query)
+  const activeCategory = (CATEGORIES as readonly string[]).includes(params.category ?? '') ? (params.category as (typeof CATEGORIES)[number]) : null
   const filtering = Boolean(params.q || params.category || params.level || params.price || params.plus)
 
   return (
     <>
-      <section className="relative isolate border-b hairline">
+      <section className="relative isolate overflow-hidden border-b hairline">
         <PageGlow palette="grove" />
+        {activeCategory ? (
+          <>
+            <Image key={activeCategory} src={photo(CATEGORY_PHOTO[activeCategory], 1800)} alt="" fill priority sizes="100vw" className="-z-20 animate-[kenburns_18s_ease-out_both] object-cover" />
+            <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,var(--color-ink)_30%,rgba(10,11,10,0.75)_60%,rgba(10,11,10,0.35))]" />
+            <div aria-hidden className="absolute inset-x-0 bottom-0 -z-10 h-40 bg-gradient-to-t from-ink" />
+          </>
+        ) : (
+          <div aria-hidden className="pointer-events-none absolute right-[-4%] top-10 -z-10 hidden w-[42%] rotate-[-6deg] grid-cols-2 gap-4 opacity-90 lg:grid">
+            {(['codingTogether', 'swatches', 'portraitWoman', 'editTimeline'] as const).map((key, i) => (
+              <Reveal key={key} delay={0.15 + i * 0.12} className={i % 2 ? 'translate-y-12' : ''}>
+                <div className="relative aspect-[4/5] overflow-hidden rounded-3xl ring-1 ring-white/10 shadow-2xl shadow-black/60">
+                  <Image src={photo(key, 600)} alt="" fill sizes="20vw" priority={i < 2} className="object-cover" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-ink/70 via-transparent" />
+                </div>
+              </Reveal>
+            ))}
+            <div className="absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-ink" />
+          </div>
+        )}
         <div className="container-page pb-10 pt-14 md:pt-20">
-          <p className="eyebrow text-grove-300">All courses</p>
-          <h1 className="display mt-6 max-w-3xl text-display-lg"><KineticText text="Learn the craft *behind the work.*" delay={0.1} /></h1>
+          <p className="eyebrow text-grove-300">{activeCategory ?? 'All courses'}</p>
+          <h1 className="display mt-6 max-w-3xl text-display-lg">{activeCategory ? <KineticText key={activeCategory} text={`Learn *${activeCategory}.*`} delay={0.1} /> : <KineticText text="Learn the craft *behind the work.*" delay={0.1} />}</h1>
           <p className="mt-6 max-w-xl text-lg text-mute">Structured courses from people who do the work. Preview for free, pay in naira, keep lifetime access.</p>
           <Link href={params.plus === '1' ? '/plus' : '/courses?plus=1'} className="mt-4 inline-flex items-center gap-2 text-sm text-grove-300 underline-offset-4 hover:underline">
             <Sparkles aria-hidden className="size-4" /> {params.plus === '1' ? 'Showing courses included in Grove Plus — see plans' : 'Browse courses included in Grove Plus'}
@@ -52,10 +75,15 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
         </div>
         <nav aria-label="Categories" className="container-page no-scrollbar overflow-x-auto pb-4">
           <ul className="flex min-w-max gap-2">
-            <li><Link href={href(params, { category: undefined })} aria-current={!params.category ? 'page' : undefined} className={cn('inline-block border px-3 py-1.5 text-sm', !params.category ? 'border-paper bg-paper text-ink' : 'hairline text-paper/80 hover:text-paper')}>All</Link></li>
+            <li><Link href={href(params, { category: undefined })} aria-current={!params.category ? 'page' : undefined} className={cn('inline-flex h-9 items-center rounded-full border px-4 text-sm', !params.category ? 'border-paper bg-paper text-ink' : 'hairline text-paper/80 hover:text-paper')}>All</Link></li>
             {CATEGORIES.map((c) => (
               <li key={c}>
-                <Link href={href(params, { category: c })} aria-current={params.category === c ? 'page' : undefined} className={cn('inline-block border px-3 py-1.5 text-sm', params.category === c ? 'border-paper bg-paper text-ink' : 'hairline text-paper/80 hover:text-paper')}>{c}</Link>
+                <Link href={href(params, { category: c })} aria-current={params.category === c ? 'page' : undefined} className={cn('group inline-flex items-center gap-2 rounded-full border py-1 pl-1 pr-3.5 text-sm transition-colors', params.category === c ? 'border-paper bg-paper text-ink' : 'border-white/15 bg-ink/40 text-paper/85 backdrop-blur hover:border-white/40 hover:text-paper')}>
+                  <span className="relative size-7 overflow-hidden rounded-full">
+                    <Image src={photo(CATEGORY_PHOTO[c], 96, 96)} alt="" fill sizes="28px" className="object-cover transition-transform duration-500 group-hover:scale-125" />
+                  </span>
+                  {c}
+                </Link>
               </li>
             ))}
           </ul>

@@ -2,14 +2,14 @@
 
 import { Children, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { animate, AnimatePresence, motion, useInView, useMotionValue, useScroll, useSpring, useTransform, type MotionValue } from 'motion/react'
-import { useLowMotion } from '@/components/motion/perf'
+import { useLowMotion, useNoEntrance } from '@/components/motion/perf'
 import { cn } from '@/lib/cn'
 
 const EASE = [0.16, 1, 0.3, 1] as const
 
 /** Fades and lifts its children into view the first time they scroll on screen. */
 export function Reveal({ children, delay = 0, y = 28, className, as = 'div' }: { children: ReactNode; delay?: number; y?: number; className?: string; as?: 'div' | 'li' | 'section' | 'span' }) {
-  const reduce = useLowMotion()
+  const reduce = useNoEntrance()
   const Tag = motion[as]
   return (
     <Tag
@@ -26,7 +26,7 @@ export function Reveal({ children, delay = 0, y = 28, className, as = 'div' }: {
 
 /** Staggers the entrance of each direct child. */
 export function Stagger({ children, className, itemClassName, gap = 0.08, as = 'div' }: { children: ReactNode; className?: string; itemClassName?: string; gap?: number; as?: 'div' | 'ul' | 'ol' }) {
-  const reduce = useLowMotion()
+  const reduce = useNoEntrance()
   const Tag = motion[as]
   const Item = as === 'div' ? motion.div : motion.li
   return (
@@ -48,7 +48,7 @@ export function Stagger({ children, className, itemClassName, gap = 0.08, as = '
  * `*asterisks*` to render them in the animated gradient.
  */
 export function KineticText({ text, className, delay = 0, stagger = 0.06, onView = false }: { text: string; className?: string; delay?: number; stagger?: number; onView?: boolean }) {
-  const reduce = useLowMotion()
+  const reduce = useNoEntrance()
   const ref = useRef<HTMLSpanElement>(null)
   const inView = useInView(ref, { once: true, margin: '0px 0px -10% 0px' })
   const play = !onView || inView

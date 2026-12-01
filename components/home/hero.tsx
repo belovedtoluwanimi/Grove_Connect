@@ -1,6 +1,8 @@
 'use client'
 
+import Image from 'next/image'
 import Link from 'next/link'
+import { photo, type PhotoKey } from '@/lib/imagery'
 import { useEffect, useRef } from 'react'
 import { motion, useMotionValue, useScroll, useSpring, useTransform } from 'motion/react'
 import { useLiteDevice, useLowMotion } from '@/components/motion/perf'
@@ -16,6 +18,14 @@ const POSTER = '/media/hero-poster.jpg'
 
 const SKILLS = ['web development', 'UI design', 'video editing', 'digital marketing', 'photography', 'music production'] as const
 const POPULAR = ['Web development', 'UI design', 'Video editing', 'Marketing', 'Photography'] as const
+
+const COLLAGE: { key: PhotoKey; pos: string; size: string; rotate: number }[] = [
+  { key: 'codingTogether', pos: 'right-[13%] top-[17%]', size: 'h-[300px] w-[260px] xl:h-[340px] xl:w-[300px]', rotate: -4 },
+  { key: 'portraitWoman', pos: 'right-[3%] top-[44%]', size: 'h-[240px] w-[200px] xl:h-[270px] xl:w-[220px]', rotate: 5 },
+  { key: 'editTimeline', pos: 'right-[25%] top-[56%]', size: 'h-[170px] w-[240px]', rotate: -2 },
+]
+
+const MOBILE_STRIP: PhotoKey[] = ['portraitWoman', 'codingTogether', 'swatches']
 
 export function Hero() {
   const ref = useRef<HTMLElement>(null)
@@ -64,6 +74,23 @@ export function Hero() {
       <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(115deg,rgba(8,58,39,0.7),rgba(10,11,10,0.3)_45%,rgba(90,14,42,0.4))]" />
       <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-ink via-ink/55 to-ink/30" />
       <Aurora className="-z-10" intensity={0.5} />
+
+      {/* Photo collage: real people learning, drifting against the cursor */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 -z-0 hidden lg:block">
+        {COLLAGE.map((c, i) => (
+          <motion.div key={c.key} style={i === 1 ? far : near} className={`absolute ${c.pos}`}>
+            <motion.div
+              initial={reduce ? false : { opacity: 0, y: 60, rotate: 0, scale: 0.9 }}
+              animate={{ opacity: 1, y: 0, rotate: c.rotate, scale: 1 }}
+              transition={{ delay: 0.5 + i * 0.18, duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
+              className={`relative overflow-hidden rounded-[1.75rem] shadow-[0_40px_80px_-30px_rgba(0,0,0,0.9)] ring-1 ring-white/15 ${c.size}`}
+            >
+              <Image src={photo(c.key, 700)} alt="" fill sizes="22vw" priority={i === 0} className="object-cover" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent" />
+            </motion.div>
+          </motion.div>
+        ))}
+      </div>
 
       {/* Floating proof cards */}
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-0 hidden lg:block">
@@ -116,6 +143,20 @@ export function Hero() {
 
       {/* Copy */}
       <motion.div style={{ y: copyY, opacity: copyOpacity }} className="container-page relative z-10">
+        {/* Phones: a small, tilted strip of photos above the headline */}
+        <div aria-hidden className="mb-7 flex items-end lg:hidden">
+          {MOBILE_STRIP.map((key, i) => (
+            <motion.div
+              key={key}
+              initial={reduce ? false : { opacity: 0, y: 30, rotate: 0 }}
+              animate={{ opacity: 1, y: 0, rotate: [-6, 4, -3][i] }}
+              transition={{ delay: 0.2 + i * 0.12, duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
+              className={`relative -mr-4 overflow-hidden rounded-2xl ring-2 ring-white/15 shadow-xl shadow-black/60 ${i === 1 ? 'z-10 h-36 w-28' : 'h-28 w-24'}`}
+            >
+              <Image src={photo(key, 300)} alt="" fill sizes="112px" priority className="object-cover" />
+            </motion.div>
+          ))}
+        </div>
         <motion.p
           className="glass inline-flex items-center gap-2.5 rounded-full py-1.5 pl-2 pr-4 text-xs font-medium text-paper/90 sm:text-sm"
           initial={reduce ? false : { opacity: 0, y: 16 }}
@@ -129,7 +170,7 @@ export function Hero() {
           Free previews · Lifetime access · Certificates
         </motion.p>
 
-        <h1 className="display mt-7 max-w-[13ch] text-[clamp(3.4rem,11vw,9.5rem)] leading-[0.88] tracking-[-0.045em] drop-shadow-[0_8px_40px_rgba(0,0,0,0.45)]">
+        <h1 className="display mt-7 max-w-[13ch] text-[clamp(3.4rem,11vw,9.5rem)] lg:max-w-[9ch] lg:text-[clamp(4rem,7.5vw,7.75rem)] leading-[0.88] tracking-[-0.045em] drop-shadow-[0_8px_40px_rgba(0,0,0,0.45)]">
           <KineticText text="Learn skills *that pay.*" delay={0.25} stagger={0.09} />
         </h1>
 

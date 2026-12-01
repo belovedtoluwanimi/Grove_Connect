@@ -49,7 +49,19 @@ export function SiteFooter() {
         ))}
       </div>
       <div aria-hidden className="container-page relative select-none overflow-hidden">
-        <p className="display text-gradient whitespace-nowrap text-center text-[15.5vw] leading-[0.8] tracking-[-0.06em] lg:text-[11.5rem]">Grove Connect</p>
+        {/* SVG so the wordmark always spans exactly the container width, never clipped. */}
+        <svg viewBox="0 0 1000 178" className="block h-auto w-full overflow-visible" role="presentation">
+          <defs>
+            <linearGradient id="footer-wordmark" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#3cc489" />
+              <stop offset="45%" stopColor="#d8ff5c" />
+              <stop offset="100%" stopColor="#ffbe2e" />
+            </linearGradient>
+          </defs>
+          <text x="0" y="140" textLength="1000" lengthAdjust="spacingAndGlyphs" fill="url(#footer-wordmark)" className="display" style={{ fontSize: 176, letterSpacing: '-0.05em' }}>
+            Grove Connect
+          </text>
+        </svg>
       </div>
       <div className="relative border-t hairline">
         <div className="container-page flex flex-col gap-3 py-6 text-xs text-mute sm:flex-row sm:items-center sm:justify-between">

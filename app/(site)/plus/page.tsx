@@ -1,5 +1,7 @@
 import type { Metadata } from 'next'
+import Image from 'next/image'
 import Link from 'next/link'
+import { MOSAIC, photo } from '@/lib/imagery'
 import { Award, CheckCircle2, Infinity as InfinityIcon, Sparkles, Users, WifiOff } from 'lucide-react'
 import { getCurrentUser } from '@/lib/auth/session'
 import { env } from '@/lib/env'
@@ -34,8 +36,23 @@ export default async function PlusPage() {
 
   return (
     <>
-      <section className="relative isolate border-b hairline">
+      <section className="relative isolate overflow-hidden border-b hairline">
         <PageGlow palette="grove" />
+        {/* A wall of course worlds scrolling past — "every course in it" */}
+        <div aria-hidden className="pointer-events-none absolute -right-24 top-0 -z-10 hidden h-full w-[48%] rotate-[8deg] grid-cols-2 gap-4 lg:grid">
+          {[0, 1].map((col) => (
+            <div key={col} className="relative h-[180%] -translate-y-1/4 overflow-hidden">
+              <div className={col ? 'animate-[scroll-up_40s_linear_infinite_reverse]' : 'animate-[scroll-up_34s_linear_infinite]'}>
+                {[...MOSAIC, ...MOSAIC].map((key, i) => (
+                  <div key={i} className="relative mb-4 aspect-[4/5] overflow-hidden rounded-3xl ring-1 ring-white/10">
+                    <Image src={photo(key, 500)} alt="" fill sizes="22vw" className="object-cover" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+          <div className="absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-ink to-transparent" />
+        </div>
         <div className="container-page pb-14 pt-14 md:pt-24">
           <p className="eyebrow inline-flex items-center gap-2 text-grove-300"><Sparkles aria-hidden className="size-4" /> {PLUS_NAME}</p>
           <h1 className="display mt-6 max-w-4xl text-display-lg"><KineticText text="One plan. *Every course in it.*" delay={0.1} /></h1>
