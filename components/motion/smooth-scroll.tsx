@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 import { usePathname } from 'next/navigation'
 import Lenis from 'lenis'
+import { useLiteDevice } from '@/components/motion/perf'
 import { motion, useScroll, useSpring } from 'motion/react'
 
 /** App areas with their own scroll containers and editors — keep native scrolling there. */
@@ -11,13 +12,14 @@ const APP_PREFIXES = ['/studio', '/admin', '/dashboard', '/settings', '/notifica
 /** Inertial smooth scrolling for the public site. Off for reduced motion and touch-first devices. */
 export function SmoothScroll() {
   const pathname = usePathname()
-  const enabled = !APP_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + '/'))
+  const lite = useLiteDevice()
+  const enabled = !lite && !APP_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + '/'))
 
   useEffect(() => {
     if (!enabled) return
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const coarse = window.matchMedia('(pointer: coarse)').matches
-    if (reduce || coarse) return
+    if (reduce || coarse || document.documentElement.dataset.lite === '1') return
     const lenis = new Lenis({ duration: 1.15, easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), anchors: { offset: -80 } })
     let frame = requestAnimationFrame(function raf(time) {
       lenis.raf(time)
@@ -63,19 +65,21 @@ export function CursorGlow() {
     let cx = x
     let cy = y
     let frame = 0
-    const onMove = (e: PointerEvent) => {
-      x = e.clientX
-      y = e.clientY
-      el.style.opacity = '1'
-    }
+    if (document.documentElement.dataset.lite === '1') return
     const tick = () => {
       cx += (x - cx) * 0.12
       cy += (y - cy) * 0.12
       el.style.transform = `translate3d(${cx - 200}px, ${cy - 200}px, 0)`
-      frame = requestAnimationFrame(tick)
+      // Sleep once settled instead of running every frame forever.
+      frame = Math.abs(x - cx) + Math.abs(y - cy) > 0.5 ? requestAnimationFrame(tick) : 0
+    }
+    const onMove = (e: PointerEvent) => {
+      x = e.clientX
+      y = e.clientY
+      el.style.opacity = '1'
+      if (!frame) frame = requestAnimationFrame(tick)
     }
     window.addEventListener('pointermove', onMove, { passive: true })
-    frame = requestAnimationFrame(tick)
     return () => {
       window.removeEventListener('pointermove', onMove)
       cancelAnimationFrame(frame)
@@ -85,8 +89,8 @@ export function CursorGlow() {
     <div
       id="cursor-glow"
       aria-hidden
-      className="pointer-events-none fixed left-0 top-0 z-[1] size-[400px] rounded-full opacity-0 mix-blend-screen blur-3xl transition-opacity duration-700"
-      style={{ background: 'radial-gradient(circle, rgba(60,196,137,0.16), rgba(155,123,255,0.08) 45%, transparent 70%)' }}
+      className="pointer-events-none fixed left-0 top-0 z-[1] size-[400px] rounded-full opacity-0 will-change-transform transition-opacity duration-700"
+      style={{ background: 'radial-gradient(circle, rgba(60,196,137,0.1), rgba(155,123,255,0.05) 40%, transparent 68%)' }}
     />
   )
 }

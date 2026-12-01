@@ -11,6 +11,8 @@ export const metadata: Metadata = { title: 'Sign in', robots: { index: false } }
 
 const OAUTH_ERRORS: Record<string, string> = {
   oauth: 'We couldn’t sign you in with that provider. Please try again.',
+  oauth_cancelled: 'Sign-in was cancelled. Choose an account to continue, or use email instead.',
+  oauth_session: 'Your sign-in session expired or was started on a different address. Please try again.',
   oauth_email: 'That account has no verified email we can use. Try another sign-in method.',
 }
 

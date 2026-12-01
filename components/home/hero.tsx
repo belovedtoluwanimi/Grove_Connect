@@ -2,22 +2,24 @@
 
 import Link from 'next/link'
 import { useEffect, useRef } from 'react'
-import { motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from 'motion/react'
+import { motion, useMotionValue, useScroll, useSpring, useTransform } from 'motion/react'
+import { useLiteDevice, useLowMotion } from '@/components/motion/perf'
 import { ArrowRight, Award, BadgeCheck, Banknote, ChevronDown, Play } from 'lucide-react'
 import { KineticText, Magnetic, RotatingWords } from '@/components/motion/primitives'
 import { Aurora, Sparkle } from '@/components/motion/decor'
 
-const VIDEO_ID = 'v1768489223/New_week_new_grind_Mondays_are_not_just_the_start_of_the_week_they_re_the_start_of_new_oppor_cw27pr'
-// First 14s only (the clip ends on a black title card), audio stripped, sized for the web.
-const VIDEO = `https://res.cloudinary.com/dxozkyy38/video/upload/so_0,eo_14,ac_none,q_auto,w_1600,vc_auto/${VIDEO_ID}.mp4`
-const POSTER = `https://res.cloudinary.com/dxozkyy38/video/upload/so_10,q_auto,w_1600/${VIDEO_ID}.jpg`
+// Original 12s seamless loop rendered for Grove: a growing, glowing network of branches with creator
+// tools blooming at the tips. ~1 MB, no audio, darker on the left so the headline stays legible.
+const VIDEO = '/media/hero.mp4'
+const POSTER = '/media/hero-poster.jpg'
 
 const SKILLS = ['video editing', 'UI design', 'web development', 'motion graphics', 'content strategy', 'photography'] as const
 
 export function Hero({ tutorShare }: { tutorShare: number }) {
   const ref = useRef<HTMLElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
-  const reduce = useReducedMotion()
+  const reduce = useLowMotion()
+  const lite = useLiteDevice()
 
   // Scroll: the video sinks and zooms, the copy lifts and fades.
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] })
@@ -35,7 +37,11 @@ export function Hero({ tutorShare }: { tutorShare: number }) {
   const far = { x: useTransform(sx, (v) => v * 24), y: useTransform(sy, (v) => v * 18) }
 
   useEffect(() => {
-    if (reduce) videoRef.current?.pause()
+    const video = videoRef.current
+    if (!video) return
+    // Read the pre-paint flag directly so weak devices never start decoding, even during hydration.
+    if (reduce || document.documentElement.dataset.lite === '1') video.pause()
+    else video.play().catch(() => {})
   }, [reduce])
 
   return (
@@ -50,12 +56,12 @@ export function Hero({ tutorShare }: { tutorShare: number }) {
     >
       {/* Footage */}
       <motion.div aria-hidden className="absolute inset-0 -z-20" style={{ y: videoY, scale: videoScale }}>
-        <video ref={videoRef} src={VIDEO} poster={POSTER} autoPlay={!reduce} muted loop playsInline preload="metadata" className="h-full w-full object-cover" />
+        <video ref={videoRef} src={VIDEO} poster={POSTER} muted loop playsInline preload={lite ? 'none' : 'auto'} className="h-full w-full object-cover" />
       </motion.div>
       {/* Colour grade + legibility */}
-      <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(115deg,rgba(15,107,71,0.75),rgba(10,11,10,0.35)_45%,rgba(240,36,107,0.35))] mix-blend-multiply" />
+      <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(115deg,rgba(8,58,39,0.7),rgba(10,11,10,0.3)_45%,rgba(90,14,42,0.4))]" />
       <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-ink via-ink/55 to-ink/30" />
-      <Aurora className="-z-10 mix-blend-screen" intensity={0.9} />
+      <Aurora className="-z-10" intensity={0.5} />
 
       {/* Floating proof cards */}
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-0 hidden lg:block">

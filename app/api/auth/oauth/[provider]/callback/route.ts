@@ -11,17 +11,28 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const { provider } = await params
   const fail = (code = 'oauth') => NextResponse.redirect(new URL(`/login?error=${code}`, env.appUrl))
   if (!isProvider(provider)) return fail()
+  const providerError = request.nextUrl.searchParams.get('error')
+  if (providerError) {
+    console.error('OAuth callback failed', provider, `provider returned error: ${providerError}`)
+    return fail(providerError === 'access_denied' ? 'oauth_cancelled' : 'oauth')
+  }
   const raw = request.cookies.get('gc_oauth')?.value
   const code = request.nextUrl.searchParams.get('code')
   const state = request.nextUrl.searchParams.get('state')
-  if (!raw || !code || !state) return fail()
+  if (!raw || !code || !state) {
+    console.error('OAuth callback failed', provider, !raw ? 'state cookie missing (different host or cookies blocked?)' : 'code/state missing')
+    return fail('oauth_session')
+  }
   let stored: { state: string; verifier: string; next: string; link: boolean }
   try {
     stored = JSON.parse(raw)
   } catch {
-    return fail()
+    return fail('oauth_session')
   }
-  if (!safeEqual(stored.state, state)) return fail()
+  if (!safeEqual(stored.state, state)) {
+    console.error('OAuth callback failed', provider, 'state mismatch')
+    return fail('oauth_session')
+  }
   try {
     const profile = await fetchProfile(provider, code, stored.verifier)
     const current = stored.link ? await getCurrentUser() : null

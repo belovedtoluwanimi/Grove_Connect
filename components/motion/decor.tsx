@@ -17,7 +17,7 @@ export function Aurora({ className, intensity = 1, palette = 'full' }: { classNa
   return (
     <div aria-hidden className={cn('pointer-events-none absolute inset-0 overflow-hidden', className)} style={{ opacity: 0.55 * intensity }}>
       {blobs.map((pos, i) => (
-        <div key={i} className={cn('absolute animate-blob rounded-full blur-[110px]', pos)} style={{ background: `radial-gradient(circle, ${sets[i]}, transparent 65%)` }} />
+        <div key={i} className={cn('aurora-blob absolute animate-blob rounded-full will-change-transform', pos)} style={{ background: `radial-gradient(circle, ${sets[i]}, transparent 62%)` }} />
       ))}
     </div>
   )

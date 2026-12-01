@@ -2,7 +2,8 @@
 
 import Image from 'next/image'
 import { useRef } from 'react'
-import { motion, useReducedMotion, useScroll, useTransform, type MotionValue } from 'motion/react'
+import { motion, useScroll, useTransform, type MotionValue } from 'motion/react'
+import { useLowMotion } from '@/components/motion/perf'
 
 const STORY =
   'Before Grove was a learning platform it was a YouTube channel — friends in Oko Erin recording podcasts, debates, adventures and games, figuring out the craft as they went. We learned that talent is everywhere. The skills, tools and people to learn from are not. Grove Connect is our answer.'
@@ -10,7 +11,7 @@ const STORY =
 /** Each word brightens as the paragraph scrolls through the viewport. */
 export function ScrollStory() {
   const ref = useRef<HTMLParagraphElement>(null)
-  const reduce = useReducedMotion()
+  const reduce = useLowMotion()
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start 85%', 'end 45%'] })
   const words = STORY.split(' ')
   const highlights = new Set(['YouTube', 'channel', 'talent', 'everywhere.', 'Grove', 'Connect'])
@@ -40,7 +41,7 @@ function Word({ children, progress, range, accent, still }: { children: string; 
 /** A loose stack of team photos that fans out as it scrolls into view. */
 export function PhotoFan({ people }: { people: readonly { name: string; role: string; image: string }[] }) {
   const ref = useRef<HTMLDivElement>(null)
-  const reduce = useReducedMotion()
+  const reduce = useLowMotion()
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'center center'] })
   const picks = people.slice(0, 4)
   const layouts = [

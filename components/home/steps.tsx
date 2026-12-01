@@ -1,7 +1,8 @@
 'use client'
 
 import { useRef } from 'react'
-import { motion, useInView, useReducedMotion, useScroll, useTransform, type MotionValue } from 'motion/react'
+import { motion, useInView, useScroll, useTransform, type MotionValue } from 'motion/react'
+import { useLowMotion } from '@/components/motion/perf'
 import { Award, CreditCard, Eye, WifiOff, type LucideIcon } from 'lucide-react'
 
 const STEPS: { title: string; body: string; icon: LucideIcon; bg: string; ink: string; glyph: string }[] = [
@@ -25,7 +26,7 @@ export function StackedSteps() {
 }
 
 function StepCard({ step, index, total, progress }: { step: (typeof STEPS)[number]; index: number; total: number; progress: MotionValue<number> }) {
-  const reduce = useReducedMotion()
+  const reduce = useLowMotion()
   const target = 1 - (total - index) * 0.04
   const scale = useTransform(progress, [index / total, 1], reduce ? [1, 1] : [1, target])
   const Icon = step.icon
@@ -57,7 +58,7 @@ function StepCard({ step, index, total, progress }: { step: (typeof STEPS)[numbe
 export function ShareRing({ share }: { share: number }) {
   const ref = useRef<HTMLDivElement>(null)
   const inView = useInView(ref, { once: true, margin: '-15% 0px' })
-  const reduce = useReducedMotion()
+  const reduce = useLowMotion()
   const r = 120
   const c = 2 * Math.PI * r
   return (

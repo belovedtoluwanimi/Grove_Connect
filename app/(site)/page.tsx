@@ -10,14 +10,15 @@ import { Hero } from '@/components/home/hero'
 import { PhotoFan, ScrollStory } from '@/components/home/story'
 import { ShareRing, StackedSteps } from '@/components/home/steps'
 import { Intro } from '@/components/motion/intro'
+import { LoopVideo } from '@/components/motion/loop-video'
 import { Aurora, Marquee, Sparkle } from '@/components/motion/decor'
 import { KineticText, Magnetic, Parallax, Reveal, Stagger, TiltCard } from '@/components/motion/primitives'
 
 export const revalidate = 300
 
-const PROMO_ID = 'v1768489223/New_week_new_grind_Mondays_are_not_just_the_start_of_the_week_they_re_the_start_of_new_oppor_cw27pr'
-const PROMO_LOOP = `https://res.cloudinary.com/dxozkyy38/video/upload/so_2,eo_12,ac_none,q_auto,w_900,vc_auto/${PROMO_ID}.mp4`
-const PROMO_POSTER = `https://res.cloudinary.com/dxozkyy38/video/upload/so_6,q_auto,w_900/${PROMO_ID}.jpg`
+// Original 12s loop of a Grove+ edit suite (timeline, preview monitor, REC light). ~0.65 MB, no audio.
+const PROMO_LOOP = '/media/studio.mp4'
+const PROMO_POSTER = '/media/studio-poster.jpg'
 
 type Branch = { name: string; line: string; body: string; href: string; cta: string; icon: LucideIcon; external?: boolean; tone: { glow: string; accent: string; chip: string; bg: string } }
 
@@ -285,9 +286,9 @@ export default async function HomePage() {
         <div className="container-page">
           <Reveal>
             <a href={SITE.social.youtube} target="_blank" rel="noopener noreferrer" className="group relative block overflow-hidden rounded-[2rem] bg-black">
-              <video src={PROMO_LOOP} poster={PROMO_POSTER} autoPlay muted loop playsInline preload="none" className="aspect-[16/10] w-full object-cover opacity-70 transition duration-700 group-hover:scale-105 group-hover:opacity-90 sm:aspect-[21/9]" />
+              <LoopVideo src={PROMO_LOOP} poster={PROMO_POSTER} className="aspect-[16/10] w-full object-cover opacity-80 transition duration-700 group-hover:scale-105 group-hover:opacity-90 sm:aspect-[21/9]" />
               <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
-              <div aria-hidden className="absolute inset-0 bg-[linear-gradient(120deg,rgba(240,36,107,0.45),transparent_55%)] mix-blend-screen" />
+              <div aria-hidden className="absolute inset-0 bg-[linear-gradient(120deg,rgba(240,36,107,0.3),transparent_55%)]" />
               <div className="absolute inset-0 flex flex-col justify-end p-6 sm:p-12">
                 <span className="flex items-center gap-2 text-sm font-semibold text-white">
                   <span className="flex size-7 items-center justify-center rounded-full bg-flame-500"><Youtube className="size-4" aria-hidden /></span> Grove+ on YouTube
@@ -376,7 +377,7 @@ function BranchCard({ branch, feature, index }: { branch: Branch; feature: boole
     <>
       <div aria-hidden className={`absolute inset-0 bg-gradient-to-br ${branch.tone.bg} via-transparent to-transparent opacity-60 transition-opacity duration-500 group-hover:opacity-100`} />
       {index === 1 && (
-        <video src={PROMO_LOOP} poster={PROMO_POSTER} autoPlay muted loop playsInline preload="none" aria-hidden className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-700 group-hover:opacity-35" />
+        <LoopVideo hoverOnly src={PROMO_LOOP} poster={PROMO_POSTER} aria-hidden className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-700 group-hover:opacity-35" />
       )}
       <div className="relative z-10 flex h-full flex-col">
         <div className="flex items-start justify-between">

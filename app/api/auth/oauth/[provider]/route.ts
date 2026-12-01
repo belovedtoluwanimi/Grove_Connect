@@ -7,6 +7,13 @@ import { env } from '@/lib/env'
 export async function GET(request: NextRequest, { params }: { params: Promise<{ provider: string }> }) {
   const { provider } = await params
   if (!isProvider(provider)) return NextResponse.json({ error: 'Unknown provider' }, { status: 404 })
+  // The state cookie must be set on the same host the provider redirects back to (env.appUrl).
+  // Visitors arriving via a preview URL or www would otherwise lose it and fail at the callback.
+  const canonical = new URL(env.appUrl)
+  const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host')
+  if (env.isProduction && host && host !== canonical.host) {
+    return NextResponse.redirect(new URL(request.nextUrl.pathname + request.nextUrl.search, canonical))
+  }
   const built = buildAuthorizeUrl(provider)
   if (!built) return NextResponse.redirect(new URL('/login?error=oauth', env.appUrl))
   const next = safeRedirectPath(request.nextUrl.searchParams.get('next'), '/dashboard')

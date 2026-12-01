@@ -1,20 +1,21 @@
 'use client'
 
 import { Children, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
-import { animate, AnimatePresence, motion, useInView, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform, type MotionValue } from 'motion/react'
+import { animate, AnimatePresence, motion, useInView, useMotionValue, useScroll, useSpring, useTransform, type MotionValue } from 'motion/react'
+import { useLowMotion } from '@/components/motion/perf'
 import { cn } from '@/lib/cn'
 
 const EASE = [0.16, 1, 0.3, 1] as const
 
 /** Fades and lifts its children into view the first time they scroll on screen. */
 export function Reveal({ children, delay = 0, y = 28, className, as = 'div' }: { children: ReactNode; delay?: number; y?: number; className?: string; as?: 'div' | 'li' | 'section' | 'span' }) {
-  const reduce = useReducedMotion()
+  const reduce = useLowMotion()
   const Tag = motion[as]
   return (
     <Tag
       className={className}
-      initial={reduce ? false : { opacity: 0, y, filter: 'blur(6px)' }}
-      whileInView={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+      initial={reduce ? false : { opacity: 0, y }}
+      whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: '0px 0px -12% 0px' }}
       transition={{ duration: 0.9, delay, ease: EASE }}
     >
@@ -25,7 +26,7 @@ export function Reveal({ children, delay = 0, y = 28, className, as = 'div' }: {
 
 /** Staggers the entrance of each direct child. */
 export function Stagger({ children, className, itemClassName, gap = 0.08, as = 'div' }: { children: ReactNode; className?: string; itemClassName?: string; gap?: number; as?: 'div' | 'ul' | 'ol' }) {
-  const reduce = useReducedMotion()
+  const reduce = useLowMotion()
   const Tag = motion[as]
   const Item = as === 'div' ? motion.div : motion.li
   return (
@@ -47,7 +48,7 @@ export function Stagger({ children, className, itemClassName, gap = 0.08, as = '
  * `*asterisks*` to render them in the animated gradient.
  */
 export function KineticText({ text, className, delay = 0, stagger = 0.06, onView = false }: { text: string; className?: string; delay?: number; stagger?: number; onView?: boolean }) {
-  const reduce = useReducedMotion()
+  const reduce = useLowMotion()
   const ref = useRef<HTMLSpanElement>(null)
   const inView = useInView(ref, { once: true, margin: '0px 0px -10% 0px' })
   const play = !onView || inView
@@ -92,7 +93,7 @@ export function KineticText({ text, className, delay = 0, stagger = 0.06, onView
 /** Cycles through words with a vertical slide. */
 export function RotatingWords({ words, className, interval = 2200 }: { words: readonly string[]; className?: string; interval?: number }) {
   const [i, setI] = useState(0)
-  const reduce = useReducedMotion()
+  const reduce = useLowMotion()
   useEffect(() => {
     if (reduce) return
     const id = setInterval(() => setI((v) => (v + 1) % words.length), interval)
@@ -107,9 +108,9 @@ export function RotatingWords({ words, className, interval = 2200 }: { words: re
           key={words[i]}
           aria-hidden
           className={cn('col-start-1 row-start-1 whitespace-nowrap font-semibold', colors[i % colors.length])}
-          initial={{ y: '100%', opacity: 0, filter: 'blur(4px)' }}
-          animate={{ y: '0%', opacity: 1, filter: 'blur(0px)' }}
-          exit={{ y: '-100%', opacity: 0, filter: 'blur(4px)' }}
+          initial={{ y: '100%', opacity: 0 }}
+          animate={{ y: '0%', opacity: 1 }}
+          exit={{ y: '-100%', opacity: 0 }}
           transition={{ duration: 0.6, ease: EASE }}
         >
           {words[i]}
@@ -148,7 +149,7 @@ export function Magnetic({ children, strength = 0.35, className }: { children: R
 /** Card that tilts in 3D and casts a coloured spotlight under the cursor. */
 export function TiltCard({ children, className, glow = 'rgba(60,196,137,0.35)', max = 8, ...rest }: { children: ReactNode; className?: string; glow?: string; max?: number } & Omit<ComponentProps<typeof motion.div>, 'children'>) {
   const ref = useRef<HTMLDivElement>(null)
-  const reduce = useReducedMotion()
+  const reduce = useLowMotion()
   const rx = useSpring(0, { stiffness: 180, damping: 18 })
   const ry = useSpring(0, { stiffness: 180, damping: 18 })
   const mx = useMotionValue(50)
@@ -185,7 +186,7 @@ export function TiltCard({ children, className, glow = 'rgba(60,196,137,0.35)', 
 export function CountUp({ value, suffix = '', prefix = '', duration = 1.8, className }: { value: number; suffix?: string; prefix?: string; duration?: number; className?: string }) {
   const ref = useRef<HTMLSpanElement>(null)
   const inView = useInView(ref, { once: true })
-  const reduce = useReducedMotion()
+  const reduce = useLowMotion()
   const [n, setN] = useState(reduce ? value : 0)
   useEffect(() => {
     if (!inView || reduce) return
@@ -204,7 +205,7 @@ export function CountUp({ value, suffix = '', prefix = '', duration = 1.8, class
 /** Moves its child vertically at a different speed to the page while it crosses the viewport. */
 export function Parallax({ children, offset = 80, className }: { children: ReactNode; offset?: number; className?: string }) {
   const ref = useRef<HTMLDivElement>(null)
-  const reduce = useReducedMotion()
+  const reduce = useLowMotion()
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] })
   const y = useTransform(scrollYProgress, [0, 1], reduce ? [0, 0] : [offset, -offset])
   return (

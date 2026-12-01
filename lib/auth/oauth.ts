@@ -59,8 +59,11 @@ async function exchangeCode(provider: Provider, code: string, verifier: string):
     }),
     signal: AbortSignal.timeout(10_000),
   })
-  const body = (await res.json().catch(() => ({}))) as { access_token?: string }
-  if (!res.ok || !body.access_token) throw new Error('OAuth token exchange failed')
+  const body = (await res.json().catch(() => ({}))) as { access_token?: string; error?: string; error_description?: string }
+  if (!res.ok || !body.access_token) {
+    // e.g. invalid_client = wrong client secret; invalid_grant = redirect URI or code problem.
+    throw new Error(`OAuth token exchange failed (${res.status} ${body.error ?? 'no error code'}${body.error_description ? `: ${body.error_description}` : ''})`)
+  }
   return body.access_token
 }
 
